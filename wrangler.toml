@@ -1,0 +1,7 @@
+name = "golden-home-portfolio"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+
+[[kv_namespaces]]
+binding = "GOLDEN_HOME_DATA"
+id = "137728f346054b0fa4501e90aa764250"
