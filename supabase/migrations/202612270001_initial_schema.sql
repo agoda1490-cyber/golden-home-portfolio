@@ -85,7 +85,7 @@ create policy "projects_read_published_or_owner" on public.projects
 for select to anon, authenticated
 using (published = true or owner_id = (select auth.uid()) or (select public.is_admin()));
 
-create policy "projects_insert_owner_or_admin" on public.projects
+create policy "projects_insert_admin_only" on public.projects
 for insert to authenticated
 with check ((select public.is_admin()));
 
@@ -145,7 +145,7 @@ using (
 )
 with check (
   bucket_id = 'project-media'
-  and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin()))
+  and (storage.foldername(name))[1] = (select auth.uid())::text
 );
 
 create policy "project_media_owner_delete" on storage.objects
