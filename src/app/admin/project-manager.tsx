@@ -13,14 +13,23 @@ const maxVideo = 50 * 1024 * 1024;
 async function videoPoster(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
-  video.preload = "metadata"; video.muted = true; video.playsInline = true;
+  video.preload = "auto"; video.muted = true; video.playsInline = true;
   try {
     await new Promise<void>((resolve,reject) => {
-      const timer = window.setTimeout(() => reject(new Error("تعذر قراءة الفيديو لاستخراج صورة الغلاف.")),15000);
-      video.onloadedmetadata = () => { video.currentTime = Math.min(2,Math.max(0,video.duration * 0.2)); };
-      video.onseeked = () => { window.clearTimeout(timer); resolve(); };
-      video.onerror = () => { window.clearTimeout(timer); reject(new Error("صيغة الفيديو غير مدعومة للمعاينة.")); };
+      const timer = window.setTimeout(() => reject(new Error("تعذر قراءة الفيديو لاستخراج صورة الغلاف.")),20000);
+      const cleanup = () => { window.clearTimeout(timer); video.onloadedmetadata = null; video.onseeked = null; video.onerror = null; };
+      video.onloadedmetadata = () => {
+        const targetTime = Number.isFinite(video.duration) ? Math.min(2, Math.max(0, video.duration - 0.05)) : 2;
+        video.currentTime = targetTime;
+      };
+      video.onseeked = () => {
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+        cleanup();
+        resolve();
+      };
+      video.onerror = () => { cleanup(); reject(new Error("صيغة الفيديو غير مدعومة للمعاينة.")); };
       video.src = url;
+      video.load();
     });
     const scale = Math.min(1,1280/video.videoWidth);
     const canvas = document.createElement("canvas");
