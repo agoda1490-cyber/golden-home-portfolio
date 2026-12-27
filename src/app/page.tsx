@@ -14,7 +14,7 @@ export default async function HomePage() {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? await createClient() : null;
   const [{ data: settings }, { data: projects }] = supabase ? await Promise.all([
     supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-    supabase.from("projects").select("id,title,description,image_path,thumbnail_path,video_path,video_url").eq("published", true).order("created_at", { ascending: false })
+    supabase.from("projects").select("id,title,description,image_path,gallery_paths,thumbnail_path,video_path,video_url").eq("published", true).order("created_at", { ascending: false })
   ]) : [{ data: null }, { data: [] }];
   const company = settings ?? { company_name: "Golden Home", about: "نحوّل المساحات إلى أماكن عملية وأنيقة بتنفيذ دقيق واهتمام بكل تفصيلة.", service_areas: "القاهرة والجيزة", phone: "01092121548", whatsapp_url: "https://wa.me/201092121548" };
 
@@ -39,9 +39,10 @@ export default async function HomePage() {
         const imageUrl = project.image_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.image_path).data.publicUrl : null;
         const thumbnailUrl = project.thumbnail_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.thumbnail_path).data.publicUrl : null;
         const videoUrl = project.video_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl : project.video_url;
-        const coverUrl = imageUrl || thumbnailUrl;
+        const galleryUrls = [imageUrl, ...(project.gallery_paths ?? []).map((path) => supabase!.storage.from("project-media").getPublicUrl(path).data.publicUrl)].filter((url): url is string => Boolean(url));
+        const coverUrl = galleryUrls[0] || thumbnailUrl;
         return <article className="project-card" key={project.id}><div className="project-media">
-          {coverUrl ? <Image unoptimized className="project-image" src={coverUrl} alt={project.title} width={1200} height={850}/> : <div className="project-placeholder"><span>G</span><small>GOLDEN HOME / PROJECT {String(index + 1).padStart(2,"0")}</small></div>}
+          {galleryUrls.length ? <div className="project-gallery">{galleryUrls.map((url, photoIndex) => <Image unoptimized className="project-image" key={url} src={url} alt={`${project.title} - صورة ${photoIndex + 1}`} width={1200} height={850}/>)}</div> : coverUrl ? <Image unoptimized className="project-image" src={coverUrl} alt={project.title} width={1200} height={850}/> : <div className="project-placeholder"><span>G</span><small>GOLDEN HOME / PROJECT {String(index + 1).padStart(2,"0")}</small></div>}
           {videoUrl ? <video className="project-video" src={videoUrl} poster={thumbnailUrl || imageUrl || undefined} controls playsInline preload="none" aria-label={`فيديو ${project.title}`}/> : null}
         </div><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark">↗</span></div></article>;
       })}</div> : <div className="empty-projects"><span>G</span><p>نعمل على تجهيز معرض أعمال Golden Home.</p><small>سيتم عرض مشروعاتنا الفعلية هنا قريبًا.</small></div>}
