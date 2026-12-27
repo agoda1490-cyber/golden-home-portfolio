@@ -1,0 +1,17 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { deleteProject, saveProject } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login?next=/admin");
+  const { data: projects, error } = await supabase.from("projects").select("id,title,description,published").order("created_at", { ascending: false });
+  if (error) throw new Error("تعذر تحميل المشروعات.");
+  return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><a className="gold" href="/">عرض الموقع</a></header>
+    <section className="section"><h2>إضافة مشروع</h2><form className="form" action={saveProject}><input name="title" placeholder="اسم المشروع" required maxLength={120}/><textarea name="description" placeholder="وصف المشروع" rows={4} maxLength={1000}/><input name="video_url" type="url" placeholder="رابط فيديو HTTPS (اختياري)"/><button className="button" type="submit">حفظ المشروع</button></form></section>
+    <section className="section"><h2>المشروعات</h2><div className="grid">{projects?.map((project) => <article className="card" key={project.id}><h3>{project.title}</h3><p className="muted">{project.description}</p><form action={deleteProject}><input type="hidden" name="id" value={project.id}/><button className="button" type="submit">حذف</button></form></article>)}</div></section>
+  </main>;
+}
