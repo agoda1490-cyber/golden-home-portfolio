@@ -37,5 +37,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "تم رفع الصور لكن تعذر حفظ بياناتها." }, { status: 400 });
   }
   revalidatePath("/"); revalidatePath("/admin");
-  return NextResponse.json({ success: true, count: rows.length });
+  return NextResponse.json({ success: true, count: validRows.length });
 }
