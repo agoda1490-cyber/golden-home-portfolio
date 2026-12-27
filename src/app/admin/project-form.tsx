@@ -3,13 +3,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { saveProject } from "./actions";
 
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "video/quicktime": "mov"
+};
+const IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp"
 };
 
 export function ProjectForm() {
@@ -23,57 +28,88 @@ export function ProjectForm() {
     if (busy) return;
     const form = formRef.current;
     if (!form) return;
+
     setMessage("");
     const data = new FormData(form);
+    const title = String(data.get("title") ?? "").trim();
+    const description = String(data.get("description") ?? "").trim();
+    const image = data.get("image");
     const video = data.get("video");
-    let videoPath: string | null = null;
-    if (video instanceof File && video.size > 0) {
-      const extension = VIDEO_TYPES[video.type];
-      if (!extension) {
-        setMessage("صيغة الفيديو غير مدعومة. استخدم MP4 أو WebM أو MOV.");
-        return;
+
+    if (!title) {
+      setMessage("اسم المشروع مطلوب.");
+      return;
+    }
+    if (image instanceof File && image.size > MAX_IMAGE_SIZE) {
+      setMessage("حجم الصورة يجب ألا يتجاوز 5 ميجابايت.");
+      return;
+    }
+    if (image instanceof File && image.size > 0 && !IMAGE_TYPES[image.type]) {
+      setMessage("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.");
+      return;
+    }
+    if (video instanceof File && video.size > 0 && !VIDEO_TYPES[video.type]) {
+      setMessage("صيغة الفيديو غير مدعومة. استخدم MP4 أو WebM أو MOV.");
+      return;
+    }
+    if (video instanceof File && video.size > MAX_VIDEO_SIZE) {
+      setMessage("حجم الفيديو يجب ألا يتجاوز 50 ميجابايت.");
+      return;
+    }
+
+    setBusy(true);
+    const supabase = createClient();
+    const uploadedPaths: string[] = [];
+    let requestStarted = false;
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+
+      let imagePath: string | null = null;
+      let videoPath: string | null = null;
+
+      if (image instanceof File && image.size > 0) {
+        const extension = IMAGE_TYPES[image.type];
+        imagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error } = await supabase.storage.from("project-media").upload(imagePath, image, {
+          contentType: image.type,
+          upsert: false
+        });
+        if (error) throw new Error(`تعذر رفع الصورة: ${error.message}`);
+        uploadedPaths.push(imagePath);
       }
-      if (video.size > MAX_VIDEO_SIZE) {
-        setMessage("حجم الفيديو يجب ألا يتجاوز 50 ميجابايت.");
-        return;
-      }
-      setBusy(true);
-      try {
-        const supabase = createClient();
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        if (userError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+
+      if (video instanceof File && video.size > 0) {
+        const extension = VIDEO_TYPES[video.type];
         videoPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from("project-media").upload(videoPath, video, {
+        const { error } = await supabase.storage.from("project-media").upload(videoPath, video, {
           contentType: video.type,
           upsert: false
         });
-        if (uploadError) throw new Error("تعذر رفع الفيديو. حاول مرة أخرى.");
-        data.delete("video");
-        data.set("video_path", videoPath);
-        await saveProject(data);
-        form.reset();
-        setMessage("تم حفظ المشروع بنجاح. يمكنك إضافة مشروع آخر الآن.");
-        router.refresh();
-      } catch (error) {
-        if (videoPath) {
-          const supabase = createClient();
-          await supabase.storage.from("project-media").remove([videoPath]);
-        }
-        setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء حفظ المشروع.");
-      } finally {
-        setBusy(false);
+        if (error) throw new Error(`تعذر رفع الفيديو: ${error.message}`);
+        uploadedPaths.push(videoPath);
       }
-      return;
-    }
-    setBusy(true);
-    try {
-      data.delete("video");
-      await saveProject(data);
+
+      requestStarted = true;
+      const response = await fetch("/api/admin/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, imagePath, videoPath }),
+        signal: AbortSignal.timeout(30000)
+      });
+
+      const result: { success?: boolean; error?: string } = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `فشل حفظ المشروع (HTTP ${response.status}).`);
+
       form.reset();
       setMessage("تم حفظ المشروع بنجاح. يمكنك إضافة مشروع آخر الآن.");
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء حفظ المشروع.");
+      if (!requestStarted && uploadedPaths.length) {
+        await supabase.storage.from("project-media").remove(uploadedPaths);
+      }
+      setMessage(error instanceof Error ? error.message : "حدث خطأ غير متوقع أثناء حفظ المشروع.");
     } finally {
       setBusy(false);
     }
