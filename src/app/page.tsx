@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 
 export const revalidate = 0;
@@ -22,7 +23,7 @@ export default async function HomePage() {
     <section className="section"><h2>خدماتنا</h2><div className="grid">{["التشطيبات الداخلية","الواجهات الخارجية","أعمال اللاندسكيب"].map((service) => <article className="card" key={service}><h3 className="gold">{service}</h3><p className="muted">تنفيذ باهتمام بالتفاصيل وجودة الخامات.</p></article>)}</div></section>
     <section className="section"><h2>سابقة الأعمال</h2>{projects?.length ? <div className="grid">{projects.map((project) => {
       const imageUrl = project.image_path ? supabase.storage.from("project-media").getPublicUrl(project.image_path).data.publicUrl : null;
-      return <article className="card" key={project.id}>{imageUrl ? <img className="project-image" src={imageUrl} alt={project.title}/> : null}<h3>{project.title}</h3><p className="muted">{project.description}</p>{project.video_url ? <Link className="gold" href={project.video_url} target="_blank">مشاهدة الفيديو</Link> : null}</article>;
+      return <article className="card" key={project.id}>{imageUrl ? <Image unoptimized className="project-image" src={imageUrl} alt={project.title} width={1200} height={800}/> : null}<h3>{project.title}</h3><p className="muted">{project.description}</p>{project.video_url ? <Link className="gold" href={project.video_url} target="_blank" rel="noopener noreferrer">مشاهدة الفيديو</Link> : null}</article>;
     })}</div> : <p className="muted">سيتم إضافة صور ومشروعات Golden Home الفعلية قريبًا.</p>}</section>
     <footer className="footer">للتواصل: <Link className="gold" href={`tel:${company.phone}`}>{company.phone}</Link> · {company.service_areas} · <Link href="/admin" className="gold">إدارة الموقع</Link></footer>
   </main>;
