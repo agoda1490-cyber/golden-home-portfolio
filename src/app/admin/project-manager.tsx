@@ -2,66 +2,128 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
-type Project = { id: string; title: string; description: string; published: boolean };
+type Project = { id: string; title: string; description: string; published: boolean; image_path: string | null; gallery_paths: string[] | null; video_path: string | null; thumbnail_path: string | null };
+const imageTypes: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
+const videoTypes: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
+const maxImage = 5 * 1024 * 1024;
+const maxVideo = 50 * 1024 * 1024;
+
+async function videoPoster(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.preload = "metadata"; video.muted = true; video.playsInline = true;
+  try {
+    await new Promise<void>((resolve,reject) => {
+      const timer = window.setTimeout(() => reject(new Error("تعذر قراءة الفيديو لاستخراج صورة الغلاف.")),15000);
+      video.onloadedmetadata = () => { video.currentTime = Math.min(.5,Math.max(0,video.duration/2)); };
+      video.onseeked = () => { window.clearTimeout(timer); resolve(); };
+      video.onerror = () => { window.clearTimeout(timer); reject(new Error("صيغة الفيديو غير مدعومة للمعاينة.")); };
+      video.src = url;
+    });
+    const scale = Math.min(1,1280/video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1,Math.round(video.videoWidth*scale));
+    canvas.height = Math.max(1,Math.round(video.videoHeight*scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("تعذر تجهيز صورة الغلاف.");
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    return await new Promise<Blob>((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر حفظ صورة الغلاف.")),"image/jpeg",.84));
+  } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
+}
 
 export function ProjectManager({ projects }: { projects: Project[] }) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState(projects[0]?.id ?? "");
-  const selected = projects.find((project) => project.id === selectedId);
-  const [title, setTitle] = useState(selected?.title ?? "");
-  const [description, setDescription] = useState(selected?.description ?? "");
-  const [published, setPublished] = useState(selected?.published ?? true);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [selectedId,setSelectedId] = useState(projects[0]?.id ?? "");
+  const selected = projects.find(project => project.id === selectedId);
+  const [title,setTitle] = useState(selected?.title ?? "");
+  const [description,setDescription] = useState(selected?.description ?? "");
+  const [published,setPublished] = useState(selected?.published ?? true);
+  const [removed,setRemoved] = useState<string[]>([]);
+  const [images,setImages] = useState<File[]>([]);
+  const [video,setVideo] = useState<File | null>(null);
+  const [removeVideo,setRemoveVideo] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState("");
+  const supabase = createClient();
 
-  function chooseProject(id: string) {
-    const project = projects.find((item) => item.id === id);
-    setSelectedId(id);
-    setTitle(project?.title ?? "");
-    setDescription(project?.description ?? "");
-    setPublished(project?.published ?? true);
-    setMessage("");
+  function chooseProject(id:string) {
+    const project = projects.find(item => item.id === id);
+    setSelectedId(id); setTitle(project?.title ?? ""); setDescription(project?.description ?? "");
+    setPublished(project?.published ?? true); setRemoved([]); setImages([]); setVideo(null); setRemoveVideo(false); setMessage("");
   }
+  const currentImages = selected ? [...(selected.gallery_paths ?? [])] : [];
+  function toggleRemove(path:string) { setRemoved(current => current.includes(path) ? current.filter(item => item !== path) : [...current,path]); }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || busy) return;
     if (!title.trim()) { setMessage("اسم المشروع مطلوب."); return; }
-    setBusy(true);
-    setMessage("");
+    if (images.length + currentImages.filter(path => !removed.includes(path)).length > 30) { setMessage("الحد الأقصى 30 صورة للمشروع."); return; }
+    if (images.some(file => !imageTypes[file.type] || file.size > maxImage)) { setMessage("كل صورة يجب أن تكون JPG أو PNG أو WebP وبحد أقصى 5 ميجابايت."); return; }
+    if (video && (!videoTypes[video.type] || video.size > maxVideo)) { setMessage("الفيديو يجب أن يكون MP4 أو WebM أو MOV وبحد أقصى 50 ميجابايت."); return; }
+    setBusy(true); setMessage("");
+    const uploaded:string[] = [];
     try {
-      const response = await fetch("/api/admin/projects", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: selected.id, title: title.trim(), description: description.trim(), published })
-      });
-      const result: { error?: string } = await response.json().catch(() => ({}));
+      const {data:{user},error:userError} = await supabase.auth.getUser();
+      if (userError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+      const galleryPaths = currentImages.filter(path => !removed.includes(path));
+      for (const file of images) {
+        const path = `${user.id}/${crypto.randomUUID()}.${imageTypes[file.type]}`;
+        const {error} = await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
+        if (error) throw new Error(`تعذر رفع إحدى الصور: ${error.message}`);
+        uploaded.push(path); galleryPaths.push(path);
+      }
+      let videoPath = removeVideo ? null : selected.video_path;
+      let thumbnailPath = removeVideo ? null : selected.thumbnail_path;
+      if (video) {
+        setMessage("جارٍ تجهيز غلاف الفيديو...");
+        const poster = await videoPoster(video);
+        thumbnailPath = `${user.id}/${crypto.randomUUID()}.jpg`;
+        const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/jpeg",upsert:false});
+        if (posterError) throw new Error(`تعذر رفع غلاف الفيديو: ${posterError.message}`);
+        uploaded.push(thumbnailPath);
+        videoPath = `${user.id}/${crypto.randomUUID()}.${videoTypes[video.type]}`;
+        setMessage("جارٍ رفع الفيديو...");
+        const {error:videoError} = await supabase.storage.from("project-media").upload(videoPath,video,{contentType:video.type,upsert:false});
+        if (videoError) throw new Error(`تعذر رفع الفيديو: ${videoError.message}`);
+        uploaded.push(videoPath);
+      }
+      setMessage("جارٍ حفظ التعديلات...");
+      const response = await fetch("/api/admin/projects",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:selected.id,title:title.trim(),description:description.trim(),published,galleryPaths,videoPath,thumbnailPath})});
+      const result:{error?:string} = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(result.error || "تعذر حفظ التعديلات.");
-      setMessage("تم تحديث المشروع بنجاح.");
+      setImages([]); setVideo(null); setRemoved([]); setRemoveVideo(false);
+      setMessage("تم تحديث المشروع والصور والفيديو بنجاح.");
       router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء التحديث.");
-    } finally {
-      setBusy(false);
-    }
+    } catch(error) {
+      if (uploaded.length) await supabase.storage.from("project-media").remove(uploaded);
+      setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء حفظ التعديلات.");
+    } finally { setBusy(false); }
   }
 
   if (!projects.length) return <p className="muted">لا توجد مشروعات لتعديلها حاليًا.</p>;
-
   return <div className="form">
     <label htmlFor="project-to-edit">اختر المشروع</label>
-    <select id="project-to-edit" value={selectedId} onChange={(event) => chooseProject(event.target.value)}>
-      {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
-    </select>
+    <select id="project-to-edit" value={selectedId} onChange={event=>chooseProject(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select>
     {selected ? <form className="form" onSubmit={save}>
-      <label htmlFor="edit-project-title">اسم المشروع</label>
-      <input id="edit-project-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required />
-      <label htmlFor="edit-project-description">وصف المشروع</label>
-      <textarea id="edit-project-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={4} maxLength={1000} />
-      <label className="inline-check"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} /> عرض المشروع على الموقع</label>
-      <button className="button" type="submit" disabled={busy}>{busy ? "جارٍ حفظ التعديلات..." : "حفظ التعديلات"}</button>
-      {message ? <p className="muted" role="status" aria-live="polite">{message}</p> : null}
-    </form> : null}
+      <label htmlFor="edit-project-title">اسم المشروع</label><input id="edit-project-title" value={title} onChange={event=>setTitle(event.target.value)} maxLength={120} required/>
+      <label htmlFor="edit-project-description">وصف المشروع</label><textarea id="edit-project-description" value={description} onChange={event=>setDescription(event.target.value)} rows={4} maxLength={1000}/>
+      <label>الصور الحالية (حدد الصور التي تريد حذفها)</label>
+      <div className="admin-media-grid">{currentImages.map(path=>{const url=supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;return <label className={removed.includes(path)?"admin-media removed":"admin-media"} key={path}><img src={url} alt="صورة المشروع"/><span><input type="checkbox" checked={removed.includes(path)} onChange={()=>toggleRemove(path)}/> حذف الصورة</span></label>;})}
+      {selected.image_path ? <label className="admin-media"><img src={supabase.storage.from("project-media").getPublicUrl(selected.image_path).data.publicUrl} alt="صورة الغلاف الحالية"/><span>صورة الغلاف الرئيسية</span></label> : null}</div>
+      <label htmlFor="edit-project-images">إضافة صور جديدة (يمكن اختيار أكثر من صورة)</label>
+      <input id="edit-project-images" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setImages(Array.from(event.target.files ?? []))}/>
+      {images.length ? <p className="muted">تم اختيار {images.length} صورة جديدة.</p> : null}
+      <label>فيديو المشروع الحالي</label>
+      {selected.video_path && !removeVideo ? <p className="muted">يوجد فيديو مرفوع بالفعل. يمكنك استبداله أو حذفه.</p> : <p className="muted">لا يوجد فيديو حالي.</p>}
+      <label htmlFor="edit-project-video">رفع فيديو جديد أو استبدال الحالي</label><input id="edit-project-video" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={event=>{setVideo(event.target.files?.[0] ?? null);setRemoveVideo(false);}}/>
+      {selected.video_path ? <label className="inline-check"><input type="checkbox" checked={removeVideo} onChange={event=>{setRemoveVideo(event.target.checked);if(event.target.checked)setVideo(null);}}/> حذف الفيديو الحالي</label> : null}
+      <label className="inline-check"><input type="checkbox" checked={published} onChange={event=>setPublished(event.target.checked)}/> عرض المشروع على الموقع</label>
+      <button className="button" type="submit" disabled={busy}>{busy?"جارٍ رفع وحفظ التعديلات...":"حفظ التعديلات"}</button>
+      <p className="muted">كل صورة حتى 5 ميجابايت، وبحد أقصى 30 صورة للمشروع. الفيديو MP4 أو WebM أو MOV حتى 50 ميجابايت.</p>
+      {message?<p className="muted" role="status" aria-live="polite">{message}</p>:null}
+    </form>:null}
   </div>;
 }
