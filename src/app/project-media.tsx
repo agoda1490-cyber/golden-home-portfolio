@@ -29,9 +29,9 @@ export function ProjectMedia({ title, images, videoUrl, poster }: Props) {
         </button>)}
       </div> : <div className="project-placeholder"><span>G</span><small>GOLDEN HOME</small></div>}
       {videoUrl ? <div className="project-video-shell">
-        {videoLoaded ? <video className="project-video" src={videoUrl} poster={poster ?? undefined} controls playsInline preload="auto" autoPlay aria-label={`فيديو ${title}`} /> :
+        {videoLoaded ? <video className="project-video" src={videoUrl} poster={poster ?? undefined} controls playsInline preload="metadata" autoPlay aria-label={`فيديو ${title}`} onError={(event) => { const video = event.currentTarget; console.error("Project video failed to load", video.error?.code, video.error?.message); }} /> :
           <button className="video-load-button" type="button" onClick={() => setVideoLoaded(true)} aria-label={`تشغيل فيديو ${title}`}>
-            {poster ? <Image src={poster} alt={`غلاف فيديو ${title}`} fill sizes="(max-width: 700px) 100vw, 50vw" /> : null}
+            {poster ? <img className="video-poster-image" src={poster} alt={`غلاف فيديو ${title}`} loading="lazy" decoding="async" /> : <span className="video-poster-fallback" aria-hidden="true">GOLDEN HOME</span>}
             <span className="video-play-icon" aria-hidden="true">▶</span>
             <span className="video-load-label">مشاهدة الفيديو</span>
           </button>}
