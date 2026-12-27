@@ -3,30 +3,12 @@
 import { useRef,useState,type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { extractVideoPoster } from "@/lib/video-poster";
 
 const MAX_VIDEO_SIZE=50*1024*1024;
 const MAX_IMAGE_SIZE=5*1024*1024;
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
-
-async function makeVideoPoster(file:File):Promise<Blob>{
-  const objectUrl=URL.createObjectURL(file);const video=document.createElement("video");
-  video.preload="metadata";video.muted=true;video.playsInline=true;
-  try{
-    await new Promise<void>((resolve,reject)=>{
-      const timeout=window.setTimeout(()=>reject(new Error("تعذر تجهيز صورة معاينة الفيديو. جرّب فيديو بصيغة MP4.")),15000);
-      video.onloadedmetadata=()=>{video.currentTime=Math.min(.5,Math.max(0,video.duration/2));};
-      video.onseeked=()=>{window.clearTimeout(timeout);resolve();};
-      video.onerror=()=>{window.clearTimeout(timeout);reject(new Error("تعذر قراءة الفيديو لاستخراج صورة المعاينة."));};
-      video.src=objectUrl;
-    });
-    const scale=Math.min(1,1280/video.videoWidth);const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
-    const context=canvas.getContext("2d");if(!context)throw new Error("تعذر إنشاء صورة معاينة الفيديو.");
-    context.drawImage(video,0,0,canvas.width,canvas.height);
-    return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("تعذر حفظ صورة المعاينة.")),"image/jpeg",.84));
-  }finally{video.removeAttribute("src");video.load();URL.revokeObjectURL(objectUrl);}
-}
 
 export function ProjectForm(){
   const router=useRouter();const formRef=useRef<HTMLFormElement>(null);
@@ -56,7 +38,7 @@ export function ProjectForm(){
       let videoPath:string|null=null;let thumbnailPath:string|null=null;
       if(video instanceof File&&video.size>0){
         setMessage("جارٍ تجهيز صورة معاينة الفيديو...");
-        const poster=await makeVideoPoster(video);
+        const poster=await extractVideoPoster(video);
         thumbnailPath=`${user.id}/${crypto.randomUUID()}.jpg`;
         const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/jpeg",upsert:false});
         if(posterError)throw new Error(`تعذر رفع صورة المعاينة: ${posterError.message}`);
