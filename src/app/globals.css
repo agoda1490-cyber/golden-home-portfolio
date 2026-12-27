@@ -77,3 +77,5 @@
 .media-progress{display:grid;gap:8px}.media-progress progress{width:100%;height:9px;accent-color:var(--gold,#b99a64)}
 .media-manager-actions>span{font-size:13px;color:var(--muted,#777)}
 @media(max-width:600px){.media-manager{padding:13px}.media-edit-tools{align-items:stretch}.media-edit-tools label{flex:1}.media-manager-actions{align-items:stretch}.media-manager-actions .button{width:100%}}
+
+.video-poster-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.88}.video-poster-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#d7c29b;font:600 14px 'DM Sans',sans-serif;letter-spacing:3px;background:linear-gradient(135deg,#263746,#101820)}
