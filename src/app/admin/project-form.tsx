@@ -52,6 +52,7 @@ export function ProjectForm() {
         data.set("video_path", videoPath);
         await saveProject(data);
         form.reset();
+        setMessage("تم حفظ المشروع بنجاح. يمكنك إضافة مشروع آخر الآن.");
         router.refresh();
       } catch (error) {
         if (videoPath) {
@@ -69,6 +70,7 @@ export function ProjectForm() {
       data.delete("video");
       await saveProject(data);
       form.reset();
+      setMessage("تم حفظ المشروع بنجاح. يمكنك إضافة مشروع آخر الآن.");
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء حفظ المشروع.");
@@ -86,6 +88,6 @@ export function ProjectForm() {
     <input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
     <button className="button" type="submit" disabled={busy}>{busy ? "جارٍ رفع وحفظ المشروع..." : "حفظ المشروع"}</button>
     <p className="muted">الصور: JPG أو PNG أو WebP حتى 5 ميجابايت. الفيديو: MP4 أو WebM أو MOV حتى 50 ميجابايت.</p>
-    {message ? <p role="alert" className="muted">{message}</p> : null}
+    {message ? <p role="status" aria-live="polite" className="muted">{message}</p> : null}
   </form>;
 }
