@@ -60,6 +60,7 @@ export async function PATCH(request: Request) {
   const title = typeof payload.title === "string" ? payload.title.trim() : "";
   const description = typeof payload.description === "string" ? payload.description.trim() : "";
   const published = payload.published;
+  const imagePath = payload.imagePath === null || typeof payload.imagePath === "string" ? payload.imagePath : undefined;
   const galleryPaths = Array.isArray(payload.galleryPaths) && payload.galleryPaths.every((path): path is string => typeof path === "string") ? payload.galleryPaths : null;
   const videoPath = payload.videoPath === null || typeof payload.videoPath === "string" ? payload.videoPath : undefined;
   const thumbnailPath = payload.thumbnailPath === null || typeof payload.thumbnailPath === "string" ? payload.thumbnailPath : undefined;
@@ -67,21 +68,21 @@ export async function PATCH(request: Request) {
     new Set(galleryPaths).size === galleryPaths.length &&
     galleryPaths.every((path) => isOwnedFile(path,user.id,["jpg","png","webp"]));
   if (!id || !title || title.length > 120 || description.length > 1000 || typeof published !== "boolean" ||
-      !validGallery || !(videoPath === null || (typeof videoPath === "string" && isOwnedFile(videoPath,user.id,["mp4","webm","mov"]))) ||
+      !validGallery || !(imagePath === null || (typeof imagePath === "string" && isOwnedFile(imagePath,user.id,["jpg","png","webp"]))) || !(videoPath === null || (typeof videoPath === "string" && isOwnedFile(videoPath,user.id,["mp4","webm","mov"]))) ||
       !(thumbnailPath === null || (typeof thumbnailPath === "string" && isOwnedFile(thumbnailPath,user.id,["jpg"])))) {
     return NextResponse.json({ error: "تأكد من بيانات المشروع قبل الحفظ." }, { status: 400 });
   }
   const { data: existing, error: lookupError } = await supabase.from("projects")
-    .select("id,gallery_paths,video_path,thumbnail_path").eq("id",id).maybeSingle();
+    .select("id,image_path,gallery_paths,video_path,thumbnail_path").eq("id",id).maybeSingle();
   if (lookupError || !existing) return NextResponse.json({ error: "المشروع المطلوب غير موجود." }, { status: 404 });
   const { error: updateError } = await supabase.from("projects")
-    .update({ title, description, published, gallery_paths: galleryPaths ?? [], video_path: videoPath as string | null, thumbnail_path: thumbnailPath as string | null }).eq("id",id);
+    .update({ title, description, published, image_path: imagePath as string | null, gallery_paths: galleryPaths ?? [], video_path: videoPath as string | null, thumbnail_path: thumbnailPath as string | null }).eq("id",id);
   if (updateError) {
     console.error("Project update failed:",updateError);
     return NextResponse.json({ error: "تعذر تحديث المشروع في قاعدة البيانات." }, { status: 400 });
   }
-  const retained = new Set([...(galleryPaths ?? []), ...(videoPath ? [videoPath as string] : []), ...(thumbnailPath ? [thumbnailPath as string] : [])]);
-  const obsolete = [...(existing.gallery_paths ?? []), ...(existing.video_path ? [existing.video_path] : []), ...(existing.thumbnail_path ? [existing.thumbnail_path] : [])]
+  const retained = new Set([...(imagePath ? [imagePath as string] : []), ...(galleryPaths ?? []), ...(videoPath ? [videoPath as string] : []), ...(thumbnailPath ? [thumbnailPath as string] : [])]);
+  const obsolete = [...(existing.image_path ? [existing.image_path] : []), ...(existing.gallery_paths ?? []), ...(existing.video_path ? [existing.video_path] : []), ...(existing.thumbnail_path ? [existing.thumbnail_path] : [])]
     .filter((path) => !retained.has(path));
   if (obsolete.length) await supabase.storage.from("project-media").remove(obsolete);
   revalidatePath("/"); revalidatePath("/admin");
