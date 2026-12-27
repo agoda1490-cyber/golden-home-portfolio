@@ -3,7 +3,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { saveSettings, deleteProject } from "./actions";
 import { ProjectForm } from "./project-form";
-import { ProjectManager } from "./project-manager";\nimport { MediaManager } from "./media-manager";
+import { ProjectManager } from "./project-manager";
+import { MediaManager } from "./media-manager";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export default async function AdminPage() {
   return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><Link className="gold" href="/">عرض الموقع</Link></header>
     <section className="section"><h2>بيانات الشركة</h2><form className="form" action={saveSettings}><input name="company_name" aria-label="اسم الشركة" defaultValue={settings?.company_name ?? "Golden Home"} required maxLength={120}/><textarea name="about" aria-label="نبذة الشركة" defaultValue={settings?.about ?? ""} rows={4} maxLength={3000}/><input name="service_areas" aria-label="مناطق العمل" defaultValue={settings?.service_areas ?? "القاهرة والجيزة"} maxLength={200}/><input name="phone" aria-label="رقم الهاتف" defaultValue={settings?.phone ?? "01092121548"} maxLength={30}/><input name="whatsapp_url" aria-label="رابط واتساب" type="url" defaultValue={settings?.whatsapp_url ?? "https://wa.me/201092121548"} required/><button className="button" type="submit">حفظ بيانات الشركة</button></form></section>
     <section className="section"><h2>إضافة مشروع</h2><ProjectForm /></section>
-    <section className="section"><h2>تعديل مشروع منشور</h2><ProjectManager projects={projects ?? []} /></section>\n    <section className="section"><h2>إدارة الصور والوسائط</h2><MediaManager projects={(projects ?? []).map(project=>({id:project.id,title:project.title}))} /></section>
+    <section className="section"><h2>تعديل مشروع منشور</h2><ProjectManager projects={projects ?? []} /></section>
+    <section className="section"><h2>إدارة الصور والوسائط</h2><MediaManager projects={(projects ?? []).map(project=>({id:project.id,title:project.title}))} /></section>
     <section className="section"><h2>المشروعات</h2><div className="grid">{projects?.map((project) => <article className="card" key={project.id}><h3>{project.title}</h3><p className="muted">{project.description}</p><form action={deleteProject}><input type="hidden" name="id" value={project.id}/><button className="button" type="submit">حذف</button></form></article>)}</div></section>
   </main>;
 }
