@@ -25,17 +25,19 @@ export async function POST(request: Request) {
   const title = typeof payload.title === "string" ? payload.title.trim() : "";
   const description = typeof payload.description === "string" ? payload.description.trim() : "";
   const imagePath = typeof payload.imagePath === "string" && payload.imagePath ? payload.imagePath : null;
+  const galleryPaths = payload.galleryPaths;
   const videoPath = typeof payload.videoPath === "string" && payload.videoPath ? payload.videoPath : null;
   const thumbnailPath = typeof payload.thumbnailPath === "string" && payload.thumbnailPath ? payload.thumbnailPath : null;
   if (!title || title.length > 120 || description.length > 1000) return NextResponse.json({ error: "تأكد من اسم المشروع والوصف." }, { status: 400 });
-  if ((imagePath && !isOwnedFile(imagePath,user.id,["jpg","png","webp"])) || (videoPath && !isOwnedFile(videoPath,user.id,["mp4","webm","mov"])) || (thumbnailPath && !isOwnedFile(thumbnailPath,user.id,["jpg"]))) {
+  const validGallery = Array.isArray(galleryPaths) && galleryPaths.length <= 29 && new Set(galleryPaths).size === galleryPaths.length && galleryPaths.every((path) => isOwnedFile(path,user.id,["jpg","png","webp"]));
+  if ((imagePath && !isOwnedFile(imagePath,user.id,["jpg","png","webp"])) || !validGallery || (videoPath && !isOwnedFile(videoPath,user.id,["mp4","webm","mov"])) || (thumbnailPath && !isOwnedFile(thumbnailPath,user.id,["jpg"]))) {
     return NextResponse.json({ error: "مسار أحد ملفات المشروع غير صالح." }, { status: 400 });
   }
   const { data: project, error: insertError } = await supabase.from("projects").insert({
-    owner_id: user.id, title, description, image_path: imagePath, thumbnail_path: thumbnailPath, video_path: videoPath, video_url: null, published: true
+    owner_id: user.id, title, description, image_path: imagePath, gallery_paths: galleryPaths, thumbnail_path: thumbnailPath, video_path: videoPath, video_url: null, published: true
   }).select("id").single();
   if (insertError) {
-    const paths = [imagePath, videoPath, thumbnailPath].filter((path): path is string => Boolean(path));
+    const paths = [imagePath, ...galleryPaths, videoPath, thumbnailPath].filter((path): path is string => Boolean(path));
     if (paths.length) await supabase.storage.from("project-media").remove(paths);
     console.error("Project insert failed:", insertError);
     return NextResponse.json({ error: "تعذر حفظ المشروع في قاعدة البيانات." }, { status: 400 });
