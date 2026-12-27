@@ -57,7 +57,7 @@ export function MediaManager({ projects }: { projects: { id: string; title: stri
     setDrafts(current=>{const item=current.find(draft=>draft.id===id);if(item)URL.revokeObjectURL(item.preview);return current.filter(draft=>draft.id!==id);});
   }
   async function upload() {
-    if(busy||!drafts.length)return;
+    if(busy||!drafts.length||!projectId)return;
     setBusy(true);setProgress(0);setMessage("");
     const uploaded:string[]=[];
     try {
@@ -86,7 +86,7 @@ export function MediaManager({ projects }: { projects: { id: string; title: stri
   }
 
   return <section className="media-manager">
-    <div className="media-manager-heading"><div><h3>مدير الوسائط</h3><p>ارفع صور المشروع، حسّن حجمها، واضبط بياناتها قبل الحفظ.</p></div><span className="media-count">{drafts.length}/30</span></div>
+    <label className="media-project-select">المشروع المستهدف<select value={projectId} onChange={event=>setProjectId(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select></label>\n    <div className="media-manager-heading"><div><h3>مدير الوسائط</h3><p>ارفع صور المشروع، حسّن حجمها، واضبط بياناتها قبل الحفظ.</p></div><span className="media-count">{drafts.length}/30</span></div>
     <div className="media-dropzone" role="button" tabIndex={0} onClick={()=>inputRef.current?.click()} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();inputRef.current?.click();}}} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();addFiles(event.dataTransfer.files);}}>
       <span className="media-drop-icon">＋</span><strong>اسحب الصور هنا أو اضغط للاختيار</strong><small>JPG / PNG / WebP / HEIC حسب دعم المتصفح · حتى 20MB للصورة قبل الضغط</small>
       <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={event=>{if(event.target.files)addFiles(event.target.files);event.target.value="";}}/>
