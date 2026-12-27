@@ -1,0 +1,30 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: { id: string; display_name: string | null; role: "user" | "admin"; created_at: string };
+        Insert: { id: string; display_name?: string | null; role?: "user" | "admin"; created_at?: string };
+        Update: { display_name?: string | null };
+        Relationships: [];
+      };
+      projects: {
+        Row: { id: string; owner_id: string; title: string; description: string; image_path: string | null; video_url: string | null; published: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; owner_id: string; title: string; description?: string; image_path?: string | null; video_url?: string | null; published?: boolean; created_at?: string; updated_at?: string };
+        Update: { title?: string; description?: string; image_path?: string | null; video_url?: string | null; published?: boolean; updated_at?: string };
+        Relationships: [{ foreignKeyName: "projects_owner_id_fkey"; columns: ["owner_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }];
+      };
+      site_settings: {
+        Row: { id: number; company_name: string; about: string; service_areas: string; phone: string; whatsapp_url: string; updated_at: string };
+        Insert: { id?: number; company_name?: string; about?: string; service_areas?: string; phone?: string; whatsapp_url?: string; updated_at?: string };
+        Update: { company_name?: string; about?: string; service_areas?: string; phone?: string; whatsapp_url?: string; updated_at?: string };
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: { is_admin: { Args: Record<string, never>; Returns: boolean } };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
