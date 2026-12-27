@@ -34,7 +34,8 @@ async function optimizeImage(file: File, ratio: Ratio, rotation: number): Promis
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function MediaManager({ projects }: { projects: { id: string; title: string }[] }) {\n  const [projectId,setProjectId] = useState(projects[0]?.id ?? "");
+export function MediaManager({ projects }: { projects: { id: string; title: string }[] }) {
+  const [projectId,setProjectId] = useState(projects[0]?.id ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   const [drafts,setDrafts] = useState<Draft[]>([]);
   const [ratio,setRatio] = useState<Ratio>("original");
@@ -86,7 +87,8 @@ export function MediaManager({ projects }: { projects: { id: string; title: stri
   }
 
   return <section className="media-manager">
-    <label className="media-project-select">المشروع المستهدف<select value={projectId} onChange={event=>setProjectId(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select></label>\n    <div className="media-manager-heading"><div><h3>مدير الوسائط</h3><p>ارفع صور المشروع، حسّن حجمها، واضبط بياناتها قبل الحفظ.</p></div><span className="media-count">{drafts.length}/30</span></div>
+    <label className="media-project-select">المشروع المستهدف<select value={projectId} onChange={event=>setProjectId(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+    <div className="media-manager-heading"><div><h3>مدير الوسائط</h3><p>ارفع صور المشروع، حسّن حجمها، واضبط بياناتها قبل الحفظ.</p></div><span className="media-count">{drafts.length}/30</span></div>
     <div className="media-dropzone" role="button" tabIndex={0} onClick={()=>inputRef.current?.click()} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();inputRef.current?.click();}}} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();addFiles(event.dataTransfer.files);}}>
       <span className="media-drop-icon">＋</span><strong>اسحب الصور هنا أو اضغط للاختيار</strong><small>JPG / PNG / WebP / HEIC حسب دعم المتصفح · حتى 20MB للصورة قبل الضغط</small>
       <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={event=>{if(event.target.files)addFiles(event.target.files);event.target.value="";}}/>
