@@ -17,7 +17,7 @@ async function videoPoster(file: File): Promise<Blob> {
   try {
     await new Promise<void>((resolve,reject) => {
       const timer = window.setTimeout(() => reject(new Error("تعذر قراءة الفيديو لاستخراج صورة الغلاف.")),15000);
-      video.onloadedmetadata = () => { video.currentTime = Math.min(.5,Math.max(0,video.duration/2)); };
+      video.onloadedmetadata = () => { video.currentTime = Math.min(2,Math.max(0,video.duration * 0.2)); };
       video.onseeked = () => { window.clearTimeout(timer); resolve(); };
       video.onerror = () => { window.clearTimeout(timer); reject(new Error("صيغة الفيديو غير مدعومة للمعاينة.")); };
       video.src = url;
