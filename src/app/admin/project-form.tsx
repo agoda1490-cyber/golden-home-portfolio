@@ -16,7 +16,7 @@ export function ProjectForm(){
   async function handleSubmit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(busy)return;const form=formRef.current;if(!form)return;
     setMessage("");const data=new FormData(form);
-    const title=String(data.get("title")??"").trim();const description=String(data.get("description")??"").trim();
+    const title=String(data.get("title")??"").trim();const description=String(data.get("description")??"").trim();const category=String(data.get("category")??"interior");
     const images=data.getAll("images").filter((file):file is File=>file instanceof File&&file.size>0);
     const video=data.get("video");
     if(!title)return setMessage("اسم المشروع مطلوب.");
@@ -50,7 +50,7 @@ export function ProjectForm(){
         uploaded.push(videoPath);
       }
       setMessage("جارٍ حفظ بيانات المشروع...");requestStarted=true;
-      const response=await fetch("/api/admin/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,description,imagePath:imagePaths[0]??null,galleryPaths:imagePaths.slice(1),videoPath,thumbnailPath}),signal:AbortSignal.timeout(30000)});
+      const response=await fetch("/api/admin/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,description,category,imagePath:imagePaths[0]??null,galleryPaths:imagePaths.slice(1),videoPath,thumbnailPath}),signal:AbortSignal.timeout(30000)});
       const result:{success?:boolean;error?:string}=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||`فشل حفظ المشروع (HTTP ${response.status}).`);
       form.reset();setMessage("تم حفظ المشروع بنجاح. يمكنك إضافة مشروع آخر الآن.");router.refresh();
@@ -60,7 +60,7 @@ export function ProjectForm(){
     }finally{setBusy(false);}
   }
   return <form ref={formRef} className="form" onSubmit={handleSubmit}>
-    <input name="title" placeholder="اسم المشروع" required maxLength={120}/>
+    <label htmlFor="project-category">القسم</label><select id="project-category" name="category" defaultValue="interior"><option value="interior">التشطيبات الداخلية</option><option value="exterior">الواجهات الخارجية</option><option value="landscape">اللاندسكيب</option></select><input name="title" placeholder="اسم المشروع" required maxLength={120}/>
     <textarea name="description" placeholder="وصف المشروع" rows={4} maxLength={1000}/>
     <label>صور المشروع (يمكن اختيار أكثر من صورة)</label><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple/>
     <label>فيديو المشروع من جهازك (اختياري)</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
