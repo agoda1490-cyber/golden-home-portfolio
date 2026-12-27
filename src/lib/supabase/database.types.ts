@@ -11,7 +11,7 @@ export type Database = {
       };
       projects: {
         Row: { id: string; owner_id: string; title: string; category: string; description: string; image_path: string | null; gallery_paths: string[]; thumbnail_path: string | null; video_path: string | null; video_url: string | null; published: boolean; created_at: string; updated_at: string };
-        Insert: { id?: string; owner_id: string; title: string; description?: string; image_path?: string | null; gallery_paths?: string[]; thumbnail_path?: string | null; video_path?: string | null; video_url?: string | null; published?: boolean; created_at?: string; updated_at?: string };
+        Insert: { id?: string; owner_id: string; title: string; category?: string; description?: string; image_path?: string | null; gallery_paths?: string[]; thumbnail_path?: string | null; video_path?: string | null; video_url?: string | null; published?: boolean; created_at?: string; updated_at?: string };
         Update: { title?: string; category?: string; description?: string; image_path?: string | null; gallery_paths?: string[]; thumbnail_path?: string | null; video_path?: string | null; video_url?: string | null; published?: boolean; updated_at?: string };
         Relationships: [{ foreignKeyName: "projects_owner_id_fkey"; columns: ["owner_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }];
       };
