@@ -34,7 +34,7 @@ async function optimizeImage(file: File, ratio: Ratio, rotation: number): Promis
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function MediaManager({ projectId }: { projectId: string }) {
+export function MediaManager({ projects }: { projects: { id: string; title: string }[] }) {\n  const [projectId,setProjectId] = useState(projects[0]?.id ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   const [drafts,setDrafts] = useState<Draft[]>([]);
   const [ratio,setRatio] = useState<Ratio>("original");
@@ -91,7 +91,7 @@ export function MediaManager({ projectId }: { projectId: string }) {
       <span className="media-drop-icon">＋</span><strong>اسحب الصور هنا أو اضغط للاختيار</strong><small>JPG / PNG / WebP / HEIC حسب دعم المتصفح · حتى 20MB للصورة قبل الضغط</small>
       <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={event=>{if(event.target.files)addFiles(event.target.files);event.target.value="";}}/>
     </div>
-    <div className="media-edit-tools"><label>نسبة القص <select value={ratio} onChange={event=>setRatio(event.target.value as Ratio)}><option value="original">الأصلية</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9 عريضة</option><option value="4:5">4:5 طولية</option></select></label><button type="button" className="button button-secondary" onClick={()=>setRotation(value=>(value+90)%360}>تدوير 90°</button><span>التعديلات تطبق على كل الصور المحددة</span></div>
+    <div className="media-edit-tools"><label>نسبة القص <select value={ratio} onChange={event=>setRatio(event.target.value as Ratio)}><option value="original">الأصلية</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9 عريضة</option><option value="4:5">4:5 طولية</option></select></label><button type="button" className="button button-secondary" onClick={()=>setRotation(value=>(value+90)%360)}>تدوير 90°</button><span>التعديلات تطبق على كل الصور المحددة</span></div>
     {drafts.length?<div className="media-draft-grid">{drafts.map((draft,index)=><article className="media-draft" key={draft.id}><div className="media-draft-preview"><img src={draft.preview} alt="معاينة قبل الرفع" style={{transform:`rotate(${rotation}deg)`}}/><button type="button" onClick={()=>removeDraft(draft.id)} aria-label="إزالة الصورة">×</button></div><label>العنوان<input value={draft.title} maxLength={120} onChange={event=>updateDraft(draft.id,{title:event.target.value})}/></label><label>النص البديل Alt Text<input value={draft.altText} maxLength={250} placeholder="وصف الصورة لبرامج قراءة الشاشة ومحركات البحث" onChange={event=>updateDraft(draft.id,{altText:event.target.value})}/></label><small>{(draft.file.size/1024/1024).toFixed(1)} MB قبل الضغط · ترتيب {index+1}</small></article>)}</div>:null}
     {busy?<div className="media-progress" role="status"><div><span>جارٍ ضغط ورفع الصور</span><b>{progress}%</b></div><progress max="100" value={progress}/></div>:null}
     <div className="media-manager-actions"><button type="button" className="button" disabled={busy||!drafts.length} onClick={upload}>{busy?"جارٍ الرفع...":"ضغط الصور ورفعها"}</button><span role="status" aria-live="polite">{message}</span></div>
