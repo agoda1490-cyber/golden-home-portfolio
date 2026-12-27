@@ -12,10 +12,18 @@ const services = [
 
 export default async function HomePage() {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? await createClient() : null;
-  const [{ data: settings }, { data: projects }, { data: mediaAssets }] = supabase ? await Promise.all([
-    supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-    supabase.from("projects").select("id,title,description,image_path,gallery_paths,thumbnail_path,video_path,video_url").eq("published", true).order("created_at", { ascending: false })
-  ]) : [{ data: null }, { data: [] }];
+  const settingsResult = supabase
+    ? await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle()
+    : { data: null };
+  const projectsResult = supabase
+    ? await supabase.from("projects").select("id,title,description,image_path,gallery_paths,thumbnail_path,video_path,video_url").eq("published", true).order("created_at", { ascending: false })
+    : { data: [] };
+  const mediaAssetsResult = supabase
+    ? await supabase.from("project_media_assets").select("storage_path,alt_text,sort_order").order("sort_order", { ascending: true })
+    : { data: [] };
+  const settings = settingsResult.data;
+  const projects = projectsResult.data ?? [];
+  const mediaAssets = mediaAssetsResult.data ?? [];
   const company = settings ?? { company_name: "Golden Home", about: "نحوّل المساحات إلى أماكن عملية وأنيقة بتنفيذ دقيق واهتمام بكل تفصيلة.", service_areas: "القاهرة والجيزة", phone: "01092121548", whatsapp_url: "https://wa.me/201092121548" };
 
   return <main>
