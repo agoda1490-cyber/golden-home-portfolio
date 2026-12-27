@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
 
-type Project = { id: string; title: string; description: string; published: boolean; image_path: string | null; gallery_paths: string[] | null; video_path: string | null; thumbnail_path: string | null };
+type Project = { id: string; title: string; category: string | null; description: string; published: boolean; image_path: string | null; gallery_paths: string[] | null; video_path: string | null; thumbnail_path: string | null };
 const imageTypes: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
 const videoTypes: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
 const maxImage = 5 * 1024 * 1024;
@@ -17,6 +17,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
   const selected = projects.find(project => project.id === selectedId);
   const [title,setTitle] = useState(selected?.title ?? "");
   const [description,setDescription] = useState(selected?.description ?? "");
+  const [category,setCategory] = useState(selected?.category ?? "interior");
   const [published,setPublished] = useState(selected?.published ?? true);
   const [removed,setRemoved] = useState<string[]>([]);
   const [images,setImages] = useState<File[]>([]);
@@ -30,7 +31,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
 
   function chooseProject(id:string) {
     const project = projects.find(item => item.id === id);
-    setSelectedId(id); setTitle(project?.title ?? ""); setDescription(project?.description ?? "");
+    setSelectedId(id); setTitle(project?.title ?? ""); setDescription(project?.description ?? ""); setCategory(project?.category ?? "interior");
     setPublished(project?.published ?? true); setRemoved([]); setImages([]); setCoverImage(null); setRemoveCover(false); setVideo(null); setRemoveVideo(false); setMessage("");
   }
   const currentImages = selected ? [...(selected.gallery_paths ?? [])] : [];
@@ -53,7 +54,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: selected.id, title: title.trim(), description: description.trim(), published,
+          id: selected.id, title: title.trim(), description: description.trim(), category, published,
           imagePath: selected.image_path, galleryPaths: selected.gallery_paths ?? [],
           videoPath: selected.video_path, thumbnailPath: newPath
         })
@@ -112,7 +113,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
         uploaded.push(videoPath);
       }
       setMessage("جارٍ حفظ التعديلات...");
-      const response = await fetch("/api/admin/projects",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:selected.id,title:title.trim(),description:description.trim(),published,imagePath,galleryPaths,videoPath,thumbnailPath})});
+      const response = await fetch("/api/admin/projects",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:selected.id,title:title.trim(),description:description.trim(),category,published,imagePath,galleryPaths,videoPath,thumbnailPath})});
       const result:{error?:string} = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(result.error || "تعذر حفظ التعديلات.");
       setImages([]); setCoverImage(null); setRemoveCover(false); setVideo(null); setRemoved([]); setRemoveVideo(false);
@@ -129,7 +130,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
     <label htmlFor="project-to-edit">اختر المشروع</label>
     <select id="project-to-edit" value={selectedId} onChange={event=>chooseProject(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select>
     {selected ? <form className="form" onSubmit={save}>
-      <label htmlFor="edit-project-title">اسم المشروع</label><input id="edit-project-title" value={title} onChange={event=>setTitle(event.target.value)} maxLength={120} required/>
+      <label htmlFor="edit-project-category">القسم</label><select id="edit-project-category" value={category} onChange={event=>setCategory(event.target.value)}><option value="interior">التشطيبات الداخلية</option><option value="exterior">الواجهات الخارجية</option><option value="landscape">اللاندسكيب</option></select><label htmlFor="edit-project-title">اسم المشروع</label><input id="edit-project-title" value={title} onChange={event=>setTitle(event.target.value)} maxLength={120} required/>
       <label htmlFor="edit-project-description">وصف المشروع</label><textarea id="edit-project-description" value={description} onChange={event=>setDescription(event.target.value)} rows={4} maxLength={1000}/>
       <label>الصورة الرئيسية الحالية</label>
       {selected.image_path && !removeCover ? <label className="admin-media"><img src={supabase.storage.from("project-media").getPublicUrl(selected.image_path).data.publicUrl} alt="الصورة الرئيسية الحالية"/><span><input type="checkbox" checked={removeCover} onChange={event=>setRemoveCover(event.target.checked)}/> حذف الصورة الرئيسية</span></label> : <p className="muted">لا توجد صورة رئيسية حالية.</p>}
