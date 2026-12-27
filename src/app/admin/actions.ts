@@ -60,10 +60,10 @@ export async function deleteProject(formData: FormData) {
   const { data: isAdmin } = await supabase.rpc("is_admin");
   if (!isAdmin) throw new Error("غير مصرح.");
   const id = String(formData.get("id") ?? "");
-  const { data: project } = await supabase.from("projects").select("image_path,video_path").eq("id", id).maybeSingle();
+  const { data: project } = await supabase.from("projects").select("image_path,gallery_paths,video_path,thumbnail_path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) throw new Error("تعذر حذف المشروع أو لا تملك الصلاحية.");
-  const paths = [project?.image_path, project?.video_path].filter((path): path is string => Boolean(path));
+  const paths = [project?.image_path, ...(project?.gallery_paths ?? []), project?.video_path, project?.thumbnail_path].filter((path): path is string => Boolean(path));
   if (paths.length) await supabase.storage.from("project-media").remove(paths);
   revalidatePath("/");
   revalidatePath("/admin");
