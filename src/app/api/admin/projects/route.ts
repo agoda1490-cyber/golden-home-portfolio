@@ -3,68 +3,35 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
-
 const UUID_FILE = /^[a-f0-9-]{36}\.(jpg|png|webp|mp4|webm|mov)$/i;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return NextResponse.json({ error: "انتهت جلسة الدخول. سجّل الدخول مرة أخرى." }, { status: 401 });
-  }
-
+  if (authError || !user) return NextResponse.json({ error: "انتهت جلسة الدخول. سجّل الدخول مرة أخرى." }, { status: 401 });
   const { data: isAdmin, error: adminError } = await supabase.rpc("is_admin");
-  if (adminError || !isAdmin) {
-    return NextResponse.json({ error: "الحساب غير مصرح له بإضافة مشروعات." }, { status: 403 });
-  }
-
+  if (adminError || !isAdmin) return NextResponse.json({ error: "الحساب غير مصرح له بإضافة مشروعات." }, { status: 403 });
   let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "بيانات الطلب غير صالحة." }, { status: 400 });
-  }
-
-  if (!body || typeof body !== "object") {
-    return NextResponse.json({ error: "بيانات المشروع غير صالحة." }, { status: 400 });
-  }
-
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "بيانات الطلب غير صالحة." }, { status: 400 }); }
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "بيانات المشروع غير صالحة." }, { status: 400 });
   const payload = body as Record<string, unknown>;
   const title = typeof payload.title === "string" ? payload.title.trim() : "";
   const description = typeof payload.description === "string" ? payload.description.trim() : "";
   const imagePath = typeof payload.imagePath === "string" && payload.imagePath ? payload.imagePath : null;
   const videoPath = typeof payload.videoPath === "string" && payload.videoPath ? payload.videoPath : null;
-
-  if (!title || title.length > 120 || description.length > 1000) {
-    return NextResponse.json({ error: "تأكد من اسم المشروع والوصف." }, { status: 400 });
-  }
-
-  const validOwnedPath = (path: string | null, extensions: string) =>
-    path === null || (path.startsWith(`${user.id}/`) && UUID_FILE.test(path.split("/").at(-1) ?? "") &&
-      new RegExp(`\\.(${extensions})$`, "i").test(path));
-
-  if (!validOwnedPath(imagePath, "jpg|png|webp") || !validOwnedPath(videoPath, "mp4|webm|mov")) {
-    return NextResponse.json({ error: "مسار أحد ملفات المشروع غير صالح." }, { status: 400 });
-  }
-
+  const thumbnailPath = typeof payload.thumbnailPath === "string" && payload.thumbnailPath ? payload.thumbnailPath : null;
+  if (!title || title.length > 120 || description.length > 1000) return NextResponse.json({ error: "تأكد من اسم المشروع والوصف." }, { status: 400 });
+  const validOwnedPath = (path: string | null, extensions: string) => path === null || (path.startsWith(`${user.id}/`) && UUID_FILE.test(path.split("/").at(-1) ?? "") && new RegExp(`\\.(${extensions})$`, "i").test(path));
+  if (!validOwnedPath(imagePath, "jpg|png|webp") || !validOwnedPath(videoPath, "mp4|webm|mov") || !validOwnedPath(thumbnailPath, "jpg")) return NextResponse.json({ error: "مسار أحد ملفات المشروع غير صالح." }, { status: 400 });
   const { data: project, error: insertError } = await supabase.from("projects").insert({
-    owner_id: user.id,
-    title,
-    description,
-    image_path: imagePath,
-    video_path: videoPath,
-    video_url: null,
-    published: true
+    owner_id: user.id, title, description, image_path: imagePath, thumbnail_path: thumbnailPath, video_path: videoPath, video_url: null, published: true
   }).select("id").single();
-
   if (insertError) {
-    const paths = [imagePath, videoPath].filter((path): path is string => Boolean(path));
+    const paths = [imagePath, videoPath, thumbnailPath].filter((path): path is string => Boolean(path));
     if (paths.length) await supabase.storage.from("project-media").remove(paths);
     console.error("Project insert failed:", insertError);
     return NextResponse.json({ error: `تعذر حفظ المشروع في قاعدة البيانات: ${insertError.message}` }, { status: 400 });
   }
-
-  revalidatePath("/");
-  revalidatePath("/admin");
+  revalidatePath("/"); revalidatePath("/admin");
   return NextResponse.json({ success: true, projectId: project.id }, { status: 201 });
 }
