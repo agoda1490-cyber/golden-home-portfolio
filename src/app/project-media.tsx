@@ -25,7 +25,7 @@ export function ProjectMedia({ title, images, videoUrl, poster }: Props) {
     <div className="project-media-frame">
       {images.length ? <div className="project-gallery">
         {images.map((image, index) => <button className="project-image-trigger" type="button" key={image.src} onClick={() => setActiveImage(index)} aria-label={`عرض الصورة: ${image.alt}`}>
-          <Image className="project-image" src={image.src} alt={image.alt} fill sizes="(max-width: 700px) 100vw, 50vw" priority={index === 0} />
+          <Image className="project-image" src={image.src} alt={image.alt} fill sizes="(max-width: 700px) 100vw, 50vw" />
         </button>)}
       </div> : <div className="project-placeholder"><span>G</span><small>GOLDEN HOME</small></div>}
       {videoUrl ? <div className="project-video-shell">
