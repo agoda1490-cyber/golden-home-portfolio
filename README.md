@@ -15,8 +15,8 @@ npm run build
 
 ## Supabase setup
 
-1. Create a free Supabase project.
-2. Run `supabase/migrations/202612270001_initial_schema.sql` in the Supabase SQL Editor.
+1. Use the existing Supabase project connected to this repository.
+2. Apply the SQL migrations in `supabase/migrations/` in order.
 3. Create an Auth user for the site administrator (disable public signups).
 4. Promote that account once in the SQL Editor:
 
@@ -38,8 +38,10 @@ Import this repository into a free Vercel project, set the two environment varia
 - Admin: `/admin`
 - Login: `/login`
 - Admin accounts are provisioned in Supabase Auth and promoted with SQL; public sign-up is intentionally absent.
-- Project photos upload to the public `project-media` bucket under a folder named with the authenticated user's UUID. The database stores only the object path.
+- Project photos upload to the public `project-media` bucket under a folder named with the authenticated user's UUID.
+- Project videos upload directly from the admin browser to Supabase Storage (no YouTube/Vimeo link required). Supported formats: MP4, WebM and MOV; maximum 50 MB per video.
+- The database stores only object paths; public project pages play uploaded videos using the HTML video player.
 
 ## Security notes
 
-RLS is enabled on every application table and on `storage.objects`. Profile role cannot be changed by a client. Project ownership cannot be changed by an update. No service-role credential is used. See the migration for policies and grants.
+RLS is enabled on every application table and on `storage.objects`. Profile role cannot be changed by a client. Project ownership cannot be changed by an update. No service-role credential is used. See the migrations for policies and grants.
