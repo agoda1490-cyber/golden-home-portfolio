@@ -87,7 +87,7 @@ using (published = true or owner_id = (select auth.uid()) or (select public.is_a
 
 create policy "projects_insert_owner_or_admin" on public.projects
 for insert to authenticated
-with check (owner_id = (select auth.uid()) or (select public.is_admin()));
+with check ((select public.is_admin()));
 
 create policy "projects_update_owner_or_admin" on public.projects
 for update to authenticated
@@ -141,7 +141,7 @@ create policy "project_media_owner_update" on storage.objects
 for update to authenticated
 using (
   bucket_id = 'project-media'
-  and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin()))
+  and (storage.foldername(name))[1] = (select auth.uid())::text
 )
 with check (
   bucket_id = 'project-media'
