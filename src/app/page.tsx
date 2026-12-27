@@ -21,7 +21,7 @@ export default async function HomePage() {
   return <main>
     <header className="topbar container">
       <Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link>
-      <nav className="nav-links" aria-label="التنقل"><a href="#services">خدماتنا</a><a href="#projects">سابقة الأعمال</a><a href="#about">عن الشركة</a></nav>
+      <nav className="nav-links" aria-label="التنقل"><a href="#services">خدماتنا</a><a href="#designs">أفكار التصميم</a><a href="#projects">سابقة الأعمال</a><a href="#about">عن الشركة</a></nav>
       <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span>↗</span></Link>
     </header>
     <section className="hero"><div className="hero-grid container">
@@ -45,7 +45,7 @@ export default async function HomePage() {
         <div className="design-note"><span/> هذه تصورات إلهامية وليست صورًا لمشروعات منفذة. يمكننا تطوير تصور يناسب مساحة وذوق كل عميل.</div>
       </div>
     </section>
-    <section className="projects-section container" id="projects"><div className="section-head"><div><div className="section-kicker">03 / مختارات من أعمالنا</div><h2>مساحات تحكي <em>حكايتها.</em></h2></div><p>كل مشروع بداية جديدة<br/>لتفاصيل تستحق أن تُرى.</p></div>
+    <section className="projects-section container" id="projects"><div className="section-head"><div><div className="section-kicker">04 / مختارات من أعمالنا</div><h2>مساحات تحكي <em>حكايتها.</em></h2></div><p>كل مشروع بداية جديدة<br/>لتفاصيل تستحق أن تُرى.</p></div>
       {projects?.length ? <div className="project-grid">{projects.map((project, index) => {
         const imageUrl = project.image_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.image_path).data.publicUrl : null;
         const thumbnailUrl = project.thumbnail_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.thumbnail_path).data.publicUrl : null;
@@ -58,7 +58,7 @@ export default async function HomePage() {
         </div><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark">↗</span></div></article>;
       })}</div> : <div className="empty-projects"><span>G</span><p>نعمل على تجهيز معرض أعمال Golden Home.</p><small>سيتم عرض مشروعاتنا الفعلية هنا قريبًا.</small></div>}
     </section>
-    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">04 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
+    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">05 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
     <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={`tel:${company.phone}`}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
   </main>;
 }
