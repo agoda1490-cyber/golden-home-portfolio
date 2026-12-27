@@ -26,7 +26,7 @@ export default async function HomePage() {
     </header>
     <section className="hero"><div className="hero-grid container">
       <div className="hero-copy"><div className="eyebrow"><span/> تشطيبات بمعايير مختلفة</div><h1>مساحتك تستحق<br/><em>تفاصيل استثنائية.</em></h1><p>{company.about}</p>
-        <div className="hero-actions"><Link className="button" href={company.whatsapp_url} target="_blank">ابدأ مشروعك معنا <span>↗</span></Link><a className="text-link" href="#projects">اكتشف أعمالنا <span>↓</span></a></div>
+        <div className="hero-actions"><Link className="button" href={company.whatsapp_url} target="_blank">ابدأ مشروعك معنا <span>↗</span></Link><a className="text-link" href="#designs">شاهد أفكار التصميم <span>↓</span></a></div>
         <div className="hero-note"><span className="note-line"/> تنفيذ متقن. رؤية عصرية. قيمة تدوم.</div></div>
       <div className="hero-art" aria-label="تصميم معماري عصري"><div className="art-frame"><div className="art-ceiling"/><div className="art-wall"><div className="art-panel panel-one"/><div className="art-panel panel-two"/><div className="art-opening"/><div className="art-console"/><div className="art-vase"/></div><div className="art-floor"/></div><div className="art-caption"><span>GOLDEN HOME</span><small>CRAFTED WITH CARE</small></div><div className="art-index">01 <i/> 03</div></div>
     </div><div className="hero-bottom container"><span>القاهرة والجيزة</span><span>تصميم وتنفيذ وتشطيب</span><span>جودة تبدأ من التفاصيل</span></div></section>
@@ -34,6 +34,17 @@ export default async function HomePage() {
     <section className="services-section" id="services"><div className="container"><div className="section-head"><div><div className="section-kicker">02 / ماذا نقدم</div><h2>حلول متكاملة <em>لمساحتك</em></h2></div><p>خدمات مدروسة، وتنفيذ يهتم بما تراه<br/>وبكل تفصيلة قد لا تراها.</p></div>
       <div className="service-grid">{services.map((service) => <article className="service-card" key={service.number}><div className="service-top"><span>{service.number}</span><span className="service-arrow">↗</span></div><div className="service-symbol">{service.number === "01" ? "⌂" : service.number === "02" ? "▥" : "✳"}</div><h3>{service.title}</h3><p>{service.description}</p><small>{service.detail}</small></article>)}</div>
     </div></section>
+    <section className="design-inspiration" id="designs">
+      <div className="container">
+        <div className="section-head"><div><div className="section-kicker">03 / أفكار وتصميمات</div><h2>ذوقك يبدأ من <em>الرؤية.</em></h2></div><p>ثلاث رؤى عصرية تلهم شكل بيتك القادم،<br/>وتوضح كيف تصنع التفاصيل فرقًا.</p></div>
+        <div className="design-grid">
+          <article className="design-card"><div className="design-visual design-lounge" role="img" aria-label="تصور ريسبشن مودرن بألوان البيج والخشب"><div className="lounge-window"/><div className="lounge-wall"/><div className="lounge-art"/><div className="lounge-sofa"><i/><i/><i/></div><div className="lounge-table"/><div className="lounge-rug"/></div><div className="design-info"><span>CONCEPT / 01</span><h3>ريسبشن مودرن دافئ</h3><p>درجات البيج والخشب الطبيعي مع إضاءة مخفية وخطوط هادئة تمنح المكان إحساسًا راقيًا.</p></div></article>
+          <article className="design-card"><div className="design-visual design-bedroom" role="img" aria-label="تصور غرفة نوم مودرن هادئة بألوان محايدة"><div className="bedroom-ceiling"/><div className="bedroom-wall"><i/><i/><i/></div><div className="bedroom-headboard"/><div className="bedroom-bed"><i/><b/></div><div className="bedroom-side side-left"/><div className="bedroom-side side-right"/><div className="bedroom-rug"/></div><div className="design-info"><span>CONCEPT / 02</span><h3>غرفة نوم بطابع فندقي</h3><p>ألواح خشبية ممتدة، أقمشة ناعمة، وإضاءة محيطية لراحة بصرية وأناقة بسيطة.</p></div></article>
+          <article className="design-card"><div className="design-visual design-kitchen" role="img" aria-label="تصور مطبخ مودرن مفتوح بجزيرة رخامية"><div className="kitchen-cabinets"/><div className="kitchen-window"/><div className="kitchen-counter"/><div className="kitchen-island"/><div className="kitchen-stool stool-one"/><div className="kitchen-stool stool-two"/><div className="kitchen-pendant pendant-one"/><div className="kitchen-pendant pendant-two"/></div><div className="design-info"><span>CONCEPT / 03</span><h3>مطبخ مفتوح أنيق</h3><p>جزيرة رخامية وخزائن بخطوط مستقيمة وتوزيع عملي يجمع الجمال بالاستخدام اليومي.</p></div></article>
+        </div>
+        <div className="design-note"><span/> هذه تصورات إلهامية وليست صورًا لمشروعات منفذة. يمكننا تطوير تصور يناسب مساحة وذوق كل عميل.</div>
+      </div>
+    </section>
     <section className="projects-section container" id="projects"><div className="section-head"><div><div className="section-kicker">03 / مختارات من أعمالنا</div><h2>مساحات تحكي <em>حكايتها.</em></h2></div><p>كل مشروع بداية جديدة<br/>لتفاصيل تستحق أن تُرى.</p></div>
       {projects?.length ? <div className="project-grid">{projects.map((project, index) => {
         const imageUrl = project.image_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.image_path).data.publicUrl : null;
