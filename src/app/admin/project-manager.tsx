@@ -51,6 +51,8 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
   const [published,setPublished] = useState(selected?.published ?? true);
   const [removed,setRemoved] = useState<string[]>([]);
   const [images,setImages] = useState<File[]>([]);
+  const [coverImage,setCoverImage] = useState<File | null>(null);
+  const [removeCover,setRemoveCover] = useState(false);
   const [video,setVideo] = useState<File | null>(null);
   const [removeVideo,setRemoveVideo] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -60,7 +62,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
   function chooseProject(id:string) {
     const project = projects.find(item => item.id === id);
     setSelectedId(id); setTitle(project?.title ?? ""); setDescription(project?.description ?? "");
-    setPublished(project?.published ?? true); setRemoved([]); setImages([]); setVideo(null); setRemoveVideo(false); setMessage("");
+    setPublished(project?.published ?? true); setRemoved([]); setImages([]); setCoverImage(null); setRemoveCover(false); setVideo(null); setRemoveVideo(false); setMessage("");
   }
   const currentImages = selected ? [...(selected.gallery_paths ?? [])] : [];
   function toggleRemove(path:string) { setRemoved(current => current.includes(path) ? current.filter(item => item !== path) : [...current,path]); }
@@ -69,7 +71,8 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
     event.preventDefault();
     if (!selected || busy) return;
     if (!title.trim()) { setMessage("اسم المشروع مطلوب."); return; }
-    if (images.length + currentImages.filter(path => !removed.includes(path)).length > 30) { setMessage("الحد الأقصى 30 صورة للمشروع."); return; }
+    if (images.length + currentImages.filter(path => !removed.includes(path)).length + (coverImage || (selected.image_path && !removeCover) ? 1 : 0) > 30) { setMessage("الحد الأقصى 30 صورة للمشروع."); return; }
+    if (coverImage && (!imageTypes[coverImage.type] || coverImage.size > maxImage)) { setMessage("الصورة الرئيسية يجب أن تكون JPG أو PNG أو WebP وبحد أقصى 5 ميجابايت."); return; }
     if (images.some(file => !imageTypes[file.type] || file.size > maxImage)) { setMessage("كل صورة يجب أن تكون JPG أو PNG أو WebP وبحد أقصى 5 ميجابايت."); return; }
     if (video && (!videoTypes[video.type] || video.size > maxVideo)) { setMessage("الفيديو يجب أن يكون MP4 أو WebM أو MOV وبحد أقصى 50 ميجابايت."); return; }
     setBusy(true); setMessage("");
@@ -78,6 +81,13 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       const {data:{user},error:userError} = await supabase.auth.getUser();
       if (userError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
       const galleryPaths = currentImages.filter(path => !removed.includes(path));
+      let imagePath = removeCover ? null : selected.image_path;
+      if (coverImage) {
+        imagePath = `${user.id}/${crypto.randomUUID()}.${imageTypes[coverImage.type]}`;
+        const {error:coverError} = await supabase.storage.from("project-media").upload(imagePath,coverImage,{contentType:coverImage.type,upsert:false});
+        if (coverError) throw new Error(`تعذر رفع الصورة الرئيسية: ${coverError.message}`);
+        uploaded.push(imagePath);
+      }
       for (const file of images) {
         const path = `${user.id}/${crypto.randomUUID()}.${imageTypes[file.type]}`;
         const {error} = await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
@@ -100,10 +110,10 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
         uploaded.push(videoPath);
       }
       setMessage("جارٍ حفظ التعديلات...");
-      const response = await fetch("/api/admin/projects",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:selected.id,title:title.trim(),description:description.trim(),published,galleryPaths,videoPath,thumbnailPath})});
+      const response = await fetch("/api/admin/projects",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:selected.id,title:title.trim(),description:description.trim(),published,imagePath,galleryPaths,videoPath,thumbnailPath})});
       const result:{error?:string} = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(result.error || "تعذر حفظ التعديلات.");
-      setImages([]); setVideo(null); setRemoved([]); setRemoveVideo(false);
+      setImages([]); setCoverImage(null); setRemoveCover(false); setVideo(null); setRemoved([]); setRemoveVideo(false);
       setMessage("تم تحديث المشروع والصور والفيديو بنجاح.");
       router.refresh();
     } catch(error) {
@@ -119,10 +129,15 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
     {selected ? <form className="form" onSubmit={save}>
       <label htmlFor="edit-project-title">اسم المشروع</label><input id="edit-project-title" value={title} onChange={event=>setTitle(event.target.value)} maxLength={120} required/>
       <label htmlFor="edit-project-description">وصف المشروع</label><textarea id="edit-project-description" value={description} onChange={event=>setDescription(event.target.value)} rows={4} maxLength={1000}/>
-      <label>الصور الحالية (حدد الصور التي تريد حذفها)</label>
+      <label>الصورة الرئيسية الحالية</label>
+      {selected.image_path && !removeCover ? <label className="admin-media"><img src={supabase.storage.from("project-media").getPublicUrl(selected.image_path).data.publicUrl} alt="الصورة الرئيسية الحالية"/><span><input type="checkbox" checked={removeCover} onChange={event=>setRemoveCover(event.target.checked)}/> حذف الصورة الرئيسية</span></label> : <p className="muted">لا توجد صورة رئيسية حالية.</p>}
+      <label htmlFor="edit-project-cover">إضافة أو استبدال الصورة الرئيسية</label>
+      <input id="edit-project-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={event=>{setCoverImage(event.target.files?.[0] ?? null);if(event.target.files?.[0])setRemoveCover(false);}}/>
+      {coverImage ? <p className="muted">تم اختيار صورة رئيسية جديدة: {coverImage.name}</p> : null}
+      <label>الصور الإضافية الحالية (حدد الصور التي تريد حذفها)</label>
       <div className="admin-media-grid">{currentImages.map(path=>{const url=supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;return <label className={removed.includes(path)?"admin-media removed":"admin-media"} key={path}><img src={url} alt="صورة المشروع"/><span><input type="checkbox" checked={removed.includes(path)} onChange={()=>toggleRemove(path)}/> حذف الصورة</span></label>;})}
-      {selected.image_path ? <label className="admin-media"><img src={supabase.storage.from("project-media").getPublicUrl(selected.image_path).data.publicUrl} alt="صورة الغلاف الحالية"/><span>صورة الغلاف الرئيسية</span></label> : null}</div>
-      <label htmlFor="edit-project-images">إضافة صور جديدة (يمكن اختيار أكثر من صورة)</label>
+      </div>
+      <label htmlFor="edit-project-images">إضافة صور جديدة للمعرض (يمكن اختيار أكثر من صورة)</label>
       <input id="edit-project-images" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setImages(Array.from(event.target.files ?? []))}/>
       {images.length ? <p className="muted">تم اختيار {images.length} صورة جديدة.</p> : null}
       <label>فيديو المشروع الحالي</label>
