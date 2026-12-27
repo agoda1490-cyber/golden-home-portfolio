@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (typeof payload.projectId !== "string" || !Array.isArray(payload.assets) || payload.assets.length < 1 || payload.assets.length > 30) {
     return NextResponse.json({ error: "بيانات الوسائط غير مكتملة." }, { status: 400 });
   }
-  const { data: project } = await supabase.from("projects").select("id").eq("id",payload.projectId).eq("owner_id",user.id).maybeSingle();
+  const { data: project } = await supabase.from("projects").select("id,gallery_paths").eq("id",payload.projectId).eq("owner_id",user.id).maybeSingle();
   if (!project) return NextResponse.json({ error: "المشروع غير موجود أو لا تملك صلاحية تعديله." }, { status: 404 });
   const assets = payload.assets as MediaInput[];
   const rows = assets.map((asset,index) => {
