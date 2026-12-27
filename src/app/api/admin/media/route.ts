@@ -30,8 +30,9 @@ export async function POST(request: Request) {
         !Number.isInteger(asset.width) || !Number.isInteger(asset.height) || Number(asset.width) < 1 || Number(asset.height) < 1) return null;
     return { project_id: project.id, owner_id: user.id, storage_path: path, media_type: "image", title: asset.title, alt_text: asset.altText, sort_order: Number(asset.sortOrder ?? index) + (project.gallery_paths?.length ?? 0), width: Number(asset.width), height: Number(asset.height), updated_at: new Date().toISOString() };
   });
-  if (rows.some(row => row === null)) return NextResponse.json({ error: "بيانات إحدى الصور غير صالحة." }, { status: 400 });
-  const { error: saveError } = await supabase.from("project_media_assets").upsert(rows,{onConflict:"storage_path"});
+  const validRows = rows.filter((row): row is NonNullable<typeof row> => row !== null);
+  if (validRows.length !== rows.length) return NextResponse.json({ error: "بيانات إحدى الصور غير صالحة." }, { status: 400 });
+  const { error: saveError } = await supabase.from("project_media_assets").upsert(validRows,{onConflict:"storage_path"});
   if (saveError) {
     console.error("Media metadata save failed:",saveError);
     return NextResponse.json({ error: "تم رفع الصور لكن تعذر حفظ بياناتها." }, { status: 400 });
