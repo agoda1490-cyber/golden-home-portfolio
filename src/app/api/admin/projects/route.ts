@@ -51,16 +51,22 @@ export async function PATCH(request: Request) {
   const title = typeof payload.title === "string" ? payload.title.trim() : "";
   const description = typeof payload.description === "string" ? payload.description.trim() : "";
   const published = payload.published;
-  if (!id || !title || title.length > 120 || description.length > 1000 || typeof published !== "boolean") {
+  const galleryPaths = payload.galleryPaths;
+  const videoPath = payload.videoPath;
+  const thumbnailPath = payload.thumbnailPath;
+  if (!id || !title || title.length > 120 || description.length > 1000 || typeof published !== "boolean" || !Array.isArray(galleryPaths) || galleryPaths.length > 30 || !galleryPaths.every((path) => typeof path === "string" && path.startsWith(`${user.id}/`) && UUID_FILE.test(path) && /\\.(jpg|png|webp)$/i.test(path)) || !(videoPath === null || (typeof videoPath === "string" && videoPath.startsWith(`${user.id}/`) && UUID_FILE.test(videoPath) && /\\.(mp4|webm|mov)$/i.test(videoPath))) || !(thumbnailPath === null || (typeof thumbnailPath === "string" && thumbnailPath.startsWith(`${user.id}/`) && UUID_FILE.test(thumbnailPath) && /\\.jpg$/i.test(thumbnailPath)))) {
     return NextResponse.json({ error: "تأكد من بيانات المشروع قبل الحفظ." }, { status: 400 });
   }
-  const { data: existing, error: lookupError } = await supabase.from("projects").select("id").eq("id", id).maybeSingle();
+  const { data: existing, error: lookupError } = await supabase.from("projects").select("id,gallery_paths,video_path,thumbnail_path").eq("id", id).maybeSingle();
   if (lookupError || !existing) return NextResponse.json({ error: "المشروع المطلوب غير موجود." }, { status: 404 });
-  const { error: updateError } = await supabase.from("projects").update({ title, description, published }).eq("id", id);
+  const { error: updateError } = await supabase.from("projects").update({ title, description, published, gallery_paths: galleryPaths, video_path: videoPath, thumbnail_path: thumbnailPath }).eq("id", id);
   if (updateError) {
     console.error("Project update failed:", updateError);
     return NextResponse.json({ error: "تعذر تحديث المشروع في قاعدة البيانات." }, { status: 400 });
   }
+  const retained = new Set([...galleryPaths, ...(videoPath ? [videoPath] : []), ...(thumbnailPath ? [thumbnailPath] : [])]);
+  const obsolete = [...(existing.gallery_paths ?? []), ...(existing.video_path ? [existing.video_path] : []), ...(existing.thumbnail_path ? [existing.thumbnail_path] : [])].filter((path) => !retained.has(path));
+  if (obsolete.length) await supabase.storage.from("project-media").remove(obsolete);
   revalidatePath("/");
   revalidatePath("/admin");
   return NextResponse.json({ success: true });
