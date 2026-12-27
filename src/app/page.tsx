@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ProjectMedia } from "./project-media";
 import { createClient } from "@/lib/supabase/server";
 
 export const revalidate = 0;
@@ -50,11 +50,8 @@ export default async function HomePage() {
         const thumbnailUrl = project.thumbnail_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.thumbnail_path).data.publicUrl : null;
         const videoUrl = project.video_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl : project.video_url;
         const galleryUrls = [imageUrl, ...(project.gallery_paths ?? []).map((path) => supabase!.storage.from("project-media").getPublicUrl(path).data.publicUrl)].filter((url): url is string => Boolean(url));
-        const coverUrl = galleryUrls[0] || thumbnailUrl;
-        return <article className="project-card" key={project.id}><div className="project-media">
-          {galleryUrls.length ? <div className="project-gallery">{galleryUrls.map((url, photoIndex) => <Image unoptimized className="project-image" key={url} src={url} alt={`${project.title} - صورة ${photoIndex + 1}`} width={1200} height={850}/>)}</div> : coverUrl ? <Image unoptimized className="project-image" src={coverUrl} alt={project.title} width={1200} height={850}/> : <div className="project-placeholder"><span>G</span><small>GOLDEN HOME / PROJECT {String(index + 1).padStart(2,"0")}</small></div>}
-          {videoUrl ? <video className="project-video" src={videoUrl} poster={thumbnailUrl || imageUrl || undefined} controls playsInline preload="none" aria-label={`فيديو ${project.title}`}/> : null}
-        </div><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark">↗</span></div></article>;
+        const mediaImages = galleryUrls.map((src, photoIndex) => ({ src, alt: `${project.title} - صورة ${photoIndex + 1}` }));
+        return <article className="project-card" key={project.id}><ProjectMedia title={project.title} images={mediaImages} videoUrl={videoUrl} poster={thumbnailUrl || imageUrl}/><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark">↗</span></div></article>;
       })}</div> : <div className="empty-projects"><span>G</span><p>نعمل على تجهيز معرض أعمال Golden Home.</p><small>سيتم عرض مشروعاتنا الفعلية هنا قريبًا.</small></div>}
     </section>
     <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">05 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
