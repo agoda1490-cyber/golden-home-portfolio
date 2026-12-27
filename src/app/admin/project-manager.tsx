@@ -3,44 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { extractVideoPoster } from "@/lib/video-poster";
 
 type Project = { id: string; title: string; description: string; published: boolean; image_path: string | null; gallery_paths: string[] | null; video_path: string | null; thumbnail_path: string | null };
 const imageTypes: Record<string,string> = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" };
 const videoTypes: Record<string,string> = { "video/mp4":"mp4", "video/webm":"webm", "video/quicktime":"mov" };
 const maxImage = 5 * 1024 * 1024;
 const maxVideo = 50 * 1024 * 1024;
-
-async function videoPoster(file: File): Promise<Blob> {
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  video.preload = "auto"; video.muted = true; video.playsInline = true;
-  try {
-    await new Promise<void>((resolve,reject) => {
-      const timer = window.setTimeout(() => reject(new Error("تعذر قراءة الفيديو لاستخراج صورة الغلاف.")),20000);
-      const cleanup = () => { window.clearTimeout(timer); video.onloadedmetadata = null; video.onseeked = null; video.onerror = null; };
-      video.onloadedmetadata = () => {
-        const targetTime = Number.isFinite(video.duration) ? Math.min(2, Math.max(0, video.duration - 0.05)) : 2;
-        video.currentTime = targetTime;
-      };
-      video.onseeked = () => {
-        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-        cleanup();
-        resolve();
-      };
-      video.onerror = () => { cleanup(); reject(new Error("صيغة الفيديو غير مدعومة للمعاينة.")); };
-      video.src = url;
-      video.load();
-    });
-    const scale = Math.min(1,1280/video.videoWidth);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1,Math.round(video.videoWidth*scale));
-    canvas.height = Math.max(1,Math.round(video.videoHeight*scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("تعذر تجهيز صورة الغلاف.");
-    ctx.drawImage(video,0,0,canvas.width,canvas.height);
-    return await new Promise<Blob>((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر حفظ صورة الغلاف.")),"image/jpeg",.84));
-  } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
-}
 
 export function ProjectManager({ projects }: { projects: Project[] }) {
   const router = useRouter();
@@ -66,6 +35,39 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
   }
   const currentImages = selected ? [...(selected.gallery_paths ?? [])] : [];
   function toggleRemove(path:string) { setRemoved(current => current.includes(path) ? current.filter(item => item !== path) : [...current,path]); }
+
+  async function regeneratePoster() {
+    if (!selected?.video_path || busy) return;
+    setBusy(true); setMessage("جارٍ استخراج غلاف جديد من الفيديو الحالي...");
+    let newPath: string | null = null;
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+      const videoUrl = supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
+      const poster = await extractVideoPoster(videoUrl);
+      newPath = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const { error: uploadError } = await supabase.storage.from("project-media").upload(newPath, poster, { contentType: "image/jpeg", upsert: false });
+      if (uploadError) throw new Error(`تعذر رفع غلاف الفيديو: ${uploadError.message}`);
+      setMessage("تم استخراج الصورة، جارٍ ربطها بالمشروع...");
+      const response = await fetch("/api/admin/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: selected.id, title: title.trim(), description: description.trim(), published,
+          imagePath: selected.image_path, galleryPaths: selected.gallery_paths ?? [],
+          videoPath: selected.video_path, thumbnailPath: newPath
+        })
+      });
+      const result: { error?: string } = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "تعذر ربط غلاف الفيديو بالمشروع.");
+      newPath = null;
+      setMessage("تم إنشاء غلاف جديد وربطه بالفيديو بنجاح.");
+      router.refresh();
+    } catch (error) {
+      if (newPath) await supabase.storage.from("project-media").remove([newPath]);
+      setMessage(error instanceof Error ? error.message : "حدث خطأ أثناء إنشاء غلاف الفيديو.");
+    } finally { setBusy(false); }
+  }
 
   async function save(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,7 +100,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       let thumbnailPath = removeVideo ? null : selected.thumbnail_path;
       if (video) {
         setMessage("جارٍ تجهيز غلاف الفيديو...");
-        const poster = await videoPoster(video);
+        const poster = await extractVideoPoster(video);
         thumbnailPath = `${user.id}/${crypto.randomUUID()}.jpg`;
         const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/jpeg",upsert:false});
         if (posterError) throw new Error(`تعذر رفع غلاف الفيديو: ${posterError.message}`);
@@ -142,6 +144,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       {images.length ? <p className="muted">تم اختيار {images.length} صورة جديدة.</p> : null}
       <label>فيديو المشروع الحالي</label>
       {selected.video_path && !removeVideo ? <p className="muted">يوجد فيديو مرفوع بالفعل. يمكنك استبداله أو حذفه.</p> : <p className="muted">لا يوجد فيديو حالي.</p>}
+      {selected.video_path && !removeVideo ? <button type="button" className="button button-secondary" onClick={regeneratePoster} disabled={busy}>إعادة إنشاء صورة غلاف الفيديو</button> : null}
       <label htmlFor="edit-project-video">رفع فيديو جديد أو استبدال الحالي</label><input id="edit-project-video" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={event=>{setVideo(event.target.files?.[0] ?? null);setRemoveVideo(false);}}/>
       {selected.video_path ? <label className="inline-check"><input type="checkbox" checked={removeVideo} onChange={event=>{setRemoveVideo(event.target.checked);if(event.target.checked)setVideo(null);}}/> حذف الفيديو الحالي</label> : null}
       <label className="inline-check"><input type="checkbox" checked={published} onChange={event=>setPublished(event.target.checked)}/> عرض المشروع على الموقع</label>
