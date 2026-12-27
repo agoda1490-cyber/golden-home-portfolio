@@ -152,7 +152,7 @@ create policy "project_media_owner_delete" on storage.objects
 for delete to authenticated
 using (
   bucket_id = 'project-media'
-  and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin()))
+  and (storage.foldername(name))[1] = (select auth.uid())::text
 );
 
 create index if not exists storage_objects_bucket_name_idx on storage.objects(bucket_id, name);
