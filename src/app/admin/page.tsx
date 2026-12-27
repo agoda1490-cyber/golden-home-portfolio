@@ -15,7 +15,7 @@ export default async function AdminPage() {
   const { data: isAdmin } = await supabase.rpc("is_admin");
   if (!isAdmin) redirect("/");
   const { data: settings } = await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle();
-  const { data: projects, error } = await supabase.from("projects").select("id,title,description,published,image_path,gallery_paths,video_path,thumbnail_path").order("created_at", { ascending: false });
+  const { data: projects, error } = await supabase.from("projects").select("id,title,category,description,published,image_path,gallery_paths,video_path,thumbnail_path").order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل المشروعات.");
   return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><Link className="gold" href="/">عرض الموقع</Link></header>
     <section className="section"><h2>بيانات الشركة</h2><form className="form" action={saveSettings}><input name="company_name" aria-label="اسم الشركة" defaultValue={settings?.company_name ?? "Golden Home"} required maxLength={120}/><textarea name="about" aria-label="نبذة الشركة" defaultValue={settings?.about ?? ""} rows={4} maxLength={3000}/><input name="service_areas" aria-label="مناطق العمل" defaultValue={settings?.service_areas ?? "القاهرة والجيزة"} maxLength={200}/><input name="phone" aria-label="رقم الهاتف" defaultValue={settings?.phone ?? "01092121548"} maxLength={30}/><input name="whatsapp_url" aria-label="رابط واتساب" type="url" defaultValue={settings?.whatsapp_url ?? "https://wa.me/201092121548"} required/><button className="button" type="submit">حفظ بيانات الشركة</button></form></section>
