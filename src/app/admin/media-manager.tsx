@@ -45,7 +45,7 @@ export function MediaManager({ projects }: { projects: { id: string; title: stri
   const supabase = createClient();
 
   function addFiles(files: FileList | File[]) {
-    const accepted = Array.from(files).filter(file => file.type.startsWith("image/") && file.size <= 20*1024*1024);
+    const accepted = Array.from(files).filter(file => ["image/jpeg","image/png","image/webp"].includes(file.type) && file.size <= 20*1024*1024);
     const next = accepted.slice(0,30-drafts.length).map(file => ({id:crypto.randomUUID(),file,preview:URL.createObjectURL(file),title:file.name.replace(/\.[^.]+$/,"").slice(0,120),altText:""}));
     setDrafts(current=>[...current,...next]);
     if (accepted.length !== files.length) setMessage("تم تجاهل الملفات غير الصورية أو الأكبر من 20 ميجابايت.");
