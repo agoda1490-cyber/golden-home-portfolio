@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { deleteProject, saveProject, saveSettings } from "./actions";
 
@@ -13,7 +14,7 @@ export default async function AdminPage() {
   const { data: settings } = await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle();
   const { data: projects, error } = await supabase.from("projects").select("id,title,description,published").order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل المشروعات.");
-  return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><a className="gold" href="/">عرض الموقع</a></header>
+  return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><Link className="gold" href="/">عرض الموقع</Link></header>
     <section className="section"><h2>بيانات الشركة</h2><form className="form" action={saveSettings}><input name="company_name" aria-label="اسم الشركة" defaultValue={settings?.company_name ?? "Golden Home"} required maxLength={120}/><textarea name="about" aria-label="نبذة الشركة" defaultValue={settings?.about ?? ""} rows={4} maxLength={3000}/><input name="service_areas" aria-label="مناطق العمل" defaultValue={settings?.service_areas ?? "القاهرة والجيزة"} maxLength={200}/><input name="phone" aria-label="رقم الهاتف" defaultValue={settings?.phone ?? "01092121548"} maxLength={30}/><input name="whatsapp_url" aria-label="رابط واتساب" type="url" defaultValue={settings?.whatsapp_url ?? "https://wa.me/201092121548"} required/><button className="button" type="submit">حفظ بيانات الشركة</button></form></section>
     <section className="section"><h2>إضافة مشروع</h2><form className="form" action={saveProject}><input name="title" placeholder="اسم المشروع" required maxLength={120}/><textarea name="description" placeholder="وصف المشروع" rows={4} maxLength={1000}/><input name="image" type="file" accept="image/jpeg,image/png,image/webp"/><input name="video_url" type="url" placeholder="رابط فيديو HTTPS (اختياري)"/><button className="button" type="submit">حفظ المشروع</button><p className="muted">الصورة: JPG أو PNG أو WebP، بحد أقصى 5 ميجابايت.</p></form></section>
     <section className="section"><h2>المشروعات</h2><div className="grid">{projects?.map((project) => <article className="card" key={project.id}><h3>{project.title}</h3><p className="muted">{project.description}</p><form action={deleteProject}><input type="hidden" name="id" value={project.id}/><button className="button" type="submit">حذف</button></form></article>)}</div></section>
