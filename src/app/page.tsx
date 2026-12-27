@@ -11,7 +11,7 @@ export default async function HomePage() {
   const [{ data: settings }, { data: projects }] = supabase
     ? await Promise.all([
         supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("projects").select("id,title,description,image_path,video_url").eq("published", true).order("created_at", { ascending: false })
+        supabase.from("projects").select("id,title,description,image_path,video_path,video_url").eq("published", true).order("created_at", { ascending: false })
       ])
     : [{ data: null }, { data: [] }];
   const company = settings ?? {
@@ -27,7 +27,12 @@ export default async function HomePage() {
     <section className="section"><h2>خدماتنا</h2><div className="grid">{["التشطيبات الداخلية","الواجهات الخارجية","أعمال اللاندسكيب"].map((service) => <article className="card" key={service}><h3 className="gold">{service}</h3><p className="muted">تنفيذ باهتمام بالتفاصيل وجودة الخامات.</p></article>)}</div></section>
     <section className="section"><h2>سابقة الأعمال</h2>{projects?.length ? <div className="grid">{projects.map((project) => {
       const imageUrl = project.image_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.image_path).data.publicUrl : null;
-      return <article className="card" key={project.id}>{imageUrl ? <Image unoptimized className="project-image" src={imageUrl} alt={project.title} width={1200} height={800}/> : null}<h3>{project.title}</h3><p className="muted">{project.description}</p>{project.video_url ? <Link className="gold" href={project.video_url} target="_blank" rel="noopener noreferrer">مشاهدة الفيديو</Link> : null}</article>;
+      const videoUrl = project.video_path && supabase ? supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl : project.video_url;
+      return <article className="card" key={project.id}>
+        {imageUrl ? <Image unoptimized className="project-image" src={imageUrl} alt={project.title} width={1200} height={800}/> : null}
+        <h3>{project.title}</h3><p className="muted">{project.description}</p>
+        {videoUrl ? <video className="project-video" src={videoUrl} controls playsInline preload="metadata"/> : null}
+      </article>;
     })}</div> : <p className="muted">سيتم إضافة صور ومشروعات Golden Home الفعلية قريبًا.</p>}</section>
     <footer className="footer">للتواصل: <Link className="gold" href={`tel:${company.phone}`}>{company.phone}</Link> · {company.service_areas} · <Link href="/admin" className="gold">إدارة الموقع</Link></footer>
   </main>;
