@@ -8,6 +8,8 @@ export default async function AdminPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/admin");
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  if (!isAdmin) redirect("/");
   const { data: projects, error } = await supabase.from("projects").select("id,title,description,published").order("created_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل المشروعات.");
   return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><a className="gold" href="/">عرض الموقع</a></header>
