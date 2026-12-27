@@ -23,8 +23,10 @@ export async function saveProject(formData: FormData) {
 
   if (videoPath) {
     const fileName = videoPath.split("/").at(-1) ?? "";
-    const { data: files, error: listError } = await supabase.storage.from("project-media").list(user.id, { search: fileName, limit: 1 });
-    if (listError || !files?.some((file) => file.name === fileName)) throw new Error("ملف الفيديو غير موجود في التخزين.");
+    const validVideoPath =
+      videoPath.startsWith(`${user.id}/`) &&
+      /^[a-f0-9-]{36}\.(mp4|webm|mov)$/i.test(fileName);
+    if (!validVideoPath) throw new Error("مسار ملف الفيديو غير صالح.");
   }
 
   let imagePath: string | null = null;
