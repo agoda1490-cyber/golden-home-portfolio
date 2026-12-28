@@ -1,63 +1,75 @@
+const CANDIDATE_FRAME_TIMES = [0.35, 0.75, 1.1, 1.6, 2.2, 3.2, 4.5];
+
+function waitForMediaEvent(video: HTMLVideoElement, event: "loadeddata" | "seeked"): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => { cleanup(); reject(new Error("انتهت مهلة قراءة الفيديو.")); }, 15000);
+    const cleanup = () => { window.clearTimeout(timeout); video.removeEventListener(event, ready); video.removeEventListener("error", failed); };
+    const ready = () => { cleanup(); resolve(); };
+    const failed = () => { cleanup(); reject(new Error("تعذر فك ترميز الفيديو أو قراءة الإطار.")); };
+    video.addEventListener(event, ready, { once: true });
+    video.addEventListener("error", failed, { once: true });
+  });
+}
+
+function scoreFrame(context: CanvasRenderingContext2D, width: number, height: number): number {
+  const sample = document.createElement("canvas");
+  sample.width = 48;
+  sample.height = Math.max(1, Math.round(48 * height / width));
+  const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+  if (!sampleContext) return -1;
+  sampleContext.drawImage(context.canvas, 0, 0, sample.width, sample.height);
+  const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+  let sum = 0, variance = 0, count = 0;
+  const values: number[] = [];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 230) continue;
+    const value = (pixels[i] * 0.2126 + pixels[i + 1] * 0.7152 + pixels[i + 2] * 0.0722) / 255;
+    values.push(value); sum += value; count++;
+  }
+  if (!count) return -1;
+  const mean = sum / count;
+  for (const value of values) variance += (value - mean) ** 2;
+  if (mean < 0.055) return -1;
+  return mean * 0.65 + Math.sqrt(variance / count) * 1.8;
+}
+
 export async function extractVideoPoster(source: File | string): Promise<Blob> {
   const objectUrl = source instanceof File ? URL.createObjectURL(source) : null;
   const video = document.createElement("video");
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = "auto";
-  video.crossOrigin = objectUrl ? null : "anonymous";
-  const src: string = source instanceof File ? objectUrl! : source;
-
-  const waitFor = (eventName: "loadeddata" | "seeked") =>
-    new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        cleanup();
-        reject(new Error("انتهت مهلة تجهيز إطار الفيديو."));
-      }, 30000);
-      const cleanup = () => {
-        window.clearTimeout(timeout);
-        video.removeEventListener(eventName, onReady);
-        video.removeEventListener("error", onError);
-      };
-      const onReady = () => { cleanup(); resolve(); };
-      const onError = () => { cleanup(); reject(new Error("تعذر قراءة الفيديو. تأكد أن الملف MP4 بترميز H.264 وأن رابط التخزين متاح.")); };
-      video.addEventListener(eventName, onReady, { once: true });
-      video.addEventListener("error", onError, { once: true });
-    });
-
+  video.muted = true; video.playsInline = true; video.preload = "auto";
+  if (!objectUrl) video.crossOrigin = "anonymous";
   try {
-    const loaded = waitFor("loadeddata");
-    video.src = src;
-    video.load();
-    await loaded;
+    const loaded = waitForMediaEvent(video, "loadeddata");
+    video.src = objectUrl ?? source; video.load(); await loaded;
     if (!video.videoWidth || !video.videoHeight) throw new Error("الفيديو لا يحتوي على إطار قابل للمعاينة.");
-
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    const target = duration > 1 ? Math.min(2, Math.max(0.5, duration * 0.08)) : 0;
-    if (target > 0) {
-      const seeked = waitFor("seeked");
-      video.currentTime = target;
-      await seeked;
-    }
-
-    const scale = Math.min(1, 1600 / video.videoWidth);
+    const candidates = [...new Set(CANDIDATE_FRAME_TIMES.filter(time => time < duration - 0.08))];
+    if (duration > 0.4) candidates.push(Math.min(duration * 0.12, Math.max(0.2, duration - 0.1)));
+    if (!candidates.length) candidates.push(0);
+    const scale = Math.min(1, 1280 / video.videoWidth);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    const context = canvas.getContext("2d");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("تعذر تجهيز صورة الغلاف.");
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر حفظ صورة الغلاف.")), "image/jpeg", 0.9)
-    );
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "SecurityError") {
-      throw new Error("المتصفح منع استخراج صورة المعاينة من الفيديو بسبب إعدادات الوصول.");
+    let bestScore = -1, bestFrame: ImageData | null = null;
+    for (const time of candidates) {
+      if (Math.abs(video.currentTime - time) > 0.01) {
+        const seeked = waitForMediaEvent(video, "seeked"); video.currentTime = time; await seeked;
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const score = scoreFrame(context, canvas.width, canvas.height);
+      if (score > bestScore) { bestScore = score; bestFrame = context.getImageData(0, 0, canvas.width, canvas.height); }
+      if (score >= 0.45) break;
     }
+    if (!bestFrame || bestScore < 0) throw new Error("لم نعثر على إطار واضح غير أسود داخل الفيديو. جرّب فيديو آخر.");
+    context.putImageData(bestFrame, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر ترميز صورة الغلاف بصيغة WebP.")), "image/webp", 0.82));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "SecurityError") throw new Error("المتصفح منع قراءة الفيديو بسبب إعدادات الوصول إلى الملف.");
     throw error;
   } finally {
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
+    video.pause(); video.removeAttribute("src"); video.load();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
