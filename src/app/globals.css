@@ -111,3 +111,12 @@
 .hero-art:after{content:"";position:absolute;inset:0 0 22px;pointer-events:none;border:1px solid #ffffff24;z-index:10}
 @media(max-width:800px){.hero-art{max-width:100%;height:370px}}
 @media(max-width:600px){.hero-art{width:100%;height:285px;justify-self:stretch}.art-frame{inset:0 0 18px}.art-caption{padding:10px 13px}.art-index{left:9px;top:10px}}
+
+
+/* Centered gold entry control for each service card */
+.service-card{display:flex;flex-direction:column;align-items:stretch}
+.service-enter{align-self:center;display:flex;align-items:center;justify-content:center;width:48px;height:38px;margin:22px auto 0;background:#b9955d;color:#fff;border:1px solid #a7834d;border-radius:2px;text-decoration:none;box-shadow:0 5px 13px #8d704022;transition:background .2s,transform .2s,box-shadow .2s}
+.service-enter span{font-family:'DM Sans',sans-serif;font-size:22px;line-height:1;transform:translateY(-1px)}
+.service-enter:hover{background:#967544;transform:translateY(-3px);box-shadow:0 9px 18px #8d704044}
+.service-enter:focus-visible{outline:2px solid #142235;outline-offset:4px}
+@media(max-width:600px){.service-enter{margin-top:18px;width:46px;height:36px}}
