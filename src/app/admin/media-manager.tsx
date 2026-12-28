@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
 
@@ -18,6 +18,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  const [progress,setProgress]=useState(0);
+ const migrationStarted=useRef(false);
  const selected=projects.find(p=>p.id===projectId);
  const current=useMemo(()=>assets.filter(a=>a.project_id===projectId).sort((a,b)=>a.sort_order-b.sort_order),[assets,projectId]);
  async function refresh(){
@@ -26,6 +27,54 @@ export function MediaManager({projects}:{projects:Project[]}) {
   if(error){setMessage("تعذر تحميل ملفات المشروع.");return;} setAssets(data??[]);
  }
  useEffect(()=>{void refresh();},[projectId]);
+ // One-time automatic backfill for older projects. New uploads already create their poster in upload().
+ useEffect(()=>{
+  if(migrationStarted.current)return;
+  migrationStarted.current=true;
+  let cancelled=false;
+  async function backfillMissingPosters(){
+   try{
+    const {data:{user},error:authError}=await supabase.auth.getUser();
+    if(authError||!user)return;
+    const {data:allAssets,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,sort_order");
+    if(error)throw error;
+    const existing=allAssets??[];
+    const posterOrders=new Set(existing.filter(a=>a.media_type==="poster").map(a=>`${a.project_id}:${a.sort_order}`));
+    const postersByProject=new Set(existing.filter(a=>a.media_type==="poster").map(a=>a.project_id));
+    const tasks:{projectId:string;title:string;url:string;sortOrder:number}[]=[];
+    for(const project of projects){
+     const projectAssets=existing.filter(a=>a.project_id===project.id);
+     if(project.video_path&&!postersByProject.has(project.id)){
+      const sortOrder=projectAssets.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
+      tasks.push({projectId:project.id,title:project.title,url:supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl,sortOrder});
+     }
+     for(const video of projectAssets.filter(a=>a.media_type==="video")){
+      if(posterOrders.has(`${project.id}:${video.sort_order}`))continue;
+      tasks.push({projectId:project.id,title:video.storage_path.split("/").pop()||project.title,url:supabase.storage.from("project-media").getPublicUrl(video.storage_path).data.publicUrl,sortOrder:video.sort_order});
+     }
+    }
+    if(!tasks.length)return;
+    setMessage(`جارٍ إنشاء وحفظ أغلفة تلقائية لـ ${tasks.length} فيديو قديم...`);
+    for(let i=0;i<tasks.length;i++){
+     if(cancelled)return;
+     const task=tasks[i];
+     try{
+      const poster=await extractVideoPoster(task.url);
+      const posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.jpg`;
+      const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+      if(uploadError)throw uploadError;
+      const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:task.projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${task.title}`.slice(0,120),alt_text:"صورة ثابتة مستخرجة تلقائيًا من الفيديو",sort_order:task.sortOrder});
+      if(insertError){await supabase.storage.from("project-media").remove([posterPath]);throw insertError;}
+     }catch(error){console.error("Automatic video poster generation failed",task.projectId,error);}
+     setProgress(Math.round((i+1)/tasks.length*100));
+    }
+    setMessage("اكتمل الفحص التلقائي وحفظ صور الفيديوهات المتاحة.");
+    await refresh();
+   }catch(error){console.error("Automatic poster backfill failed",error);setMessage("تعذر إكمال الفحص التلقائي للأغلفة. سيتم إعادة المحاولة عند فتح لوحة الإدارة مرة أخرى.");}
+  }
+  void backfillMissingPosters();
+  return ()=>{cancelled=true;};
+ },[projects,supabase]);
  function selectFiles(list:FileList|null){
   if(!list)return;
   const picked=Array.from(list);
@@ -106,7 +155,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
  return <section className="media-manager folder-admin">
   <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
   <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-  {selected?<>{selected.video_path&&!current.some(a=>a.media_type==="poster")?<div className="legacy-poster-action"><p>هذا المشروع يحتوي على فيديو قديم لم تُحفظ له صورة غلاف ثابتة بعد.</p><button className="button" type="button" disabled={busy} onClick={generateLegacyPoster}>استخراج وحفظ صورة من الفيديو الحالي</button></div>:null}<label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
+  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
