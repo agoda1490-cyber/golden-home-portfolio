@@ -99,3 +99,15 @@
 .button-secondary{background:#33465b;color:#fff;border:1px solid #718095}
 .button-danger{background:#813d42;color:#fff;border:0}
 @media(max-width:600px){.homepage-fields,.homepage-images{grid-template-columns:1fr}.homepage-editor{padding:14px}}
+
+
+/* Refined full-bleed homepage hero image */
+.hero-art{max-width:520px;width:100%;height:430px}
+.art-frame{inset:0 0 22px 0;border:1px solid #c5a36a66;border-radius:3px;isolation:isolate}
+.art-frame:after{content:"";position:absolute;inset:48% 0 0;z-index:9;background:linear-gradient(180deg,transparent 0%,#10192335 48%,#101923a8 100%);pointer-events:none}
+.hero-custom-image{inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;z-index:2;display:block}
+.art-caption{z-index:12;right:0;bottom:0;max-width:calc(100% - 34px);box-shadow:0 8px 24px #0003}
+.art-index{z-index:12;left:12px;top:18px;padding:8px 6px;background:#142235b8;border:1px solid #ffffff35;border-radius:2px}
+.hero-art:after{content:"";position:absolute;inset:0 0 22px;pointer-events:none;border:1px solid #ffffff24;z-index:10}
+@media(max-width:800px){.hero-art{max-width:100%;height:370px}}
+@media(max-width:600px){.hero-art{width:100%;height:285px;justify-self:stretch}.art-frame{inset:0 0 18px}.art-caption{padding:10px 13px}.art-index{left:9px;top:10px}}
