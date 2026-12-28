@@ -164,7 +164,7 @@
 .project-folder-info{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 19px 21px}
 .project-folder-info h3{margin:0 0 7px;font-size:19px;color:#18232d}
 .project-folder-info p{margin:0;color:#737b80;font-size:12px;line-height:1.9;max-width:340px}
-.folder-arrow{flex:none;display:grid;place-items:center;width:37px;height:37px;border:1px solid #c5a36a;color:#ad8c53;font-size:19px;transition:background .2s,color .2s}
+.folder-arrow{flex:none;display:grid;place-items:center;width:37px;height:37px;border:1px solid #c5a36a;color:#ad8c53;transition:background .2s,color .2s}.folder-arrow svg{display:block;width:20px;height:20px;transition:transform .22s ease}.project-folder-card:hover .folder-arrow svg{transform:translateX(3px)}
 .project-folder-card:hover .folder-arrow{background:#b9955d;color:white}
 .project-detail{padding-block:70px 100px}
 .project-detail-heading{margin:24px 0 32px;max-width:760px}
