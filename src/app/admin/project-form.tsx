@@ -62,10 +62,10 @@ export function ProjectForm(){
   return <form ref={formRef} className="form" onSubmit={handleSubmit}>
     <label htmlFor="project-category">القسم</label><select id="project-category" name="category" defaultValue="interior"><option value="interior">التشطيبات الداخلية</option><option value="exterior">الواجهات الخارجية</option><option value="landscape">اللاندسكيب</option></select><input name="title" placeholder="اسم المشروع" required maxLength={120}/>
     <textarea name="description" placeholder="وصف المشروع" rows={4} maxLength={1000}/>
-    <label>صور المشروع (يمكن اختيار أكثر من صورة)</label><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple/>
-    <label>فيديو المشروع من جهازك (اختياري)</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
+    <label>صورة غلاف المشروع وباقي الصور (أول صورة تختارها ستكون غلاف المجلد)</label><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple/>
+    <label>فيديو أولي للمشروع (يمكنك إضافة فيديوهات أخرى لاحقًا من إدارة ملفات المشروع)</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
     <button className="button" type="submit" disabled={busy}>{busy?"جارٍ رفع وحفظ المشروع...":"حفظ المشروع"}</button>
-    <p className="muted">حتى 30 صورة للمشروع، كل صورة بحد أقصى 5 ميجابايت. الفيديو MP4 أو WebM أو MOV حتى 50 ميجابايت. سيتم استخراج صورة غلاف تلقائيًا من الفيديو.</p>
+    <p className="muted">حتى 30 صورة للمشروع، كل صورة بحد أقصى 5 ميجابايت. الفيديو MP4 أو WebM أو MOV حتى 50 ميجابايت. سيتم استخراج صورة غلاف تلقائيًا من الفيديو إذا لم تضف صورة غلاف. ويمكنك إضافة عدد أكبر من الصور والفيديوهات بعد إنشاء المشروع من قسم إدارة ملفات المشاريع.</p>
     {message?<p role="status" aria-live="polite" className="muted">{message}</p>:null}
   </form>;
 }
