@@ -197,3 +197,10 @@
 .folder-asset .button{padding:7px 11px;font-size:11px}
 @media(max-width:900px){.project-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.project-detail-image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.project-folder-grid,.project-detail-image-grid,.project-detail-video-grid{grid-template-columns:1fr}.project-folder-grid{gap:16px}.project-folder-info{padding:15px}.project-folder-info h3{font-size:17px}.project-detail{padding-block:48px 70px}.project-detail-cover{margin-bottom:42px}.project-detail-image-grid img{height:240px}.project-detail-section-head h2{font-size:25px}.folder-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Elegant fallback while a video cover frame is being extracted */
+.video-frame-placeholder{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:9px;background:radial-gradient(ellipse at 50% 38%,#344657 0%,#1c2a38 48%,#101820 100%);color:#d9bd83;letter-spacing:3px;font:600 13px 'DM Sans',sans-serif}
+.video-frame-placeholder small{font:9px 'DM Sans',sans-serif;letter-spacing:2.5px;color:#aeb8c1}
+.project-folder-cover .video-frame-placeholder{width:100%;height:100%}
+.project-detail-cover .video-frame-placeholder{width:100%;height:100%}
