@@ -1,24 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" role="img" aria-labelledby="title">
-<title id="title">Golden Home luxury gold house monogram</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104" role="img" aria-labelledby="t">
+<title id="t">Golden Home GH</title>
 <defs>
- <linearGradient id="g" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#fff1ad"/><stop offset=".18" stop-color="#f7d66e"/><stop offset=".42" stop-color="#b97812"/><stop offset=".62" stop-color="#ffdf76"/><stop offset=".82" stop-color="#d49a2e"/><stop offset="1" stop-color="#80500e"/></linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4c8"/><stop offset=".35" stop-color="#d39b32"/><stop offset=".7" stop-color="#8c5b13"/><stop offset="1" stop-color="#f8d879"/></linearGradient>
- <filter id="emboss" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b"/><feOffset dy="5" result="o"/><feColorMatrix in="o" type="matrix" values="0 0 0 0 .20 0 0 0 0 .12 0 0 0 0 .02 0 0 0 .65 0" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1">
+  <stop offset="0" stop-color="#fff0ad"/><stop offset=".2" stop-color="#e7bd57"/><stop offset=".48" stop-color="#b77b20"/><stop offset=".68" stop-color="#f6d77c"/><stop offset="1" stop-color="#9b681d"/>
+ </linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff0b2"/><stop offset=".28" stop-color="#e6b94f"/><stop offset=".62" stop-color="#c18a2c"/><stop offset="1" stop-color="#f1ce70"/></linearGradient>
+ <filter id="depth" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="blur"/><feOffset dy="1.5" result="off"/><feComponentTransfer in="off" result="shadow"><feFuncA type="linear" slope=".48"/></feComponentTransfer><feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<g fill="none" stroke="url(#edge)" stroke-linejoin="round" filter="url(#emboss)">
- <path d="M78 325 360 72 642 325H78Z" stroke-width="19"/>
- <path d="M139 307 360 111 581 307" stroke="url(#g)" stroke-width="10"/>
- <path d="M510 184V116h65v125" stroke-width="13"/>
- <path d="M136 326V590H584V326" stroke-width="18"/>
- <path d="M151 342H569" stroke="url(#g)" stroke-width="5"/>
- <path d="M153 576H567" stroke="#fff0b0" stroke-width="3" opacity=".8"/>
+<g fill="none" stroke="url(#gold)" stroke-linecap="square" stroke-linejoin="round" filter="url(#depth)">
+ <path d="M8 43 60 5l52 38" stroke-width="5.8"/>
+ <path d="M22 41 60 13l38 28" stroke-width="2.8"/>
+ <path d="M15 43v55h90V43" stroke-width="4.8"/>
+ <path d="M16 46h88" stroke-width="1.4" opacity=".9"/>
 </g>
-<g filter="url(#emboss)" fill="url(#g)" stroke="#8b5b13" stroke-width="2.5" paint-order="stroke fill" font-family="Georgia,Times New Roman,serif">
- <text x="176" y="535" font-size="270" font-weight="bold" letter-spacing="-30">G</text>
- <text x="360" y="535" font-size="260" font-weight="bold" letter-spacing="-15">H</text>
+<g filter="url(#depth)" stroke="#875817" stroke-width="1.15" paint-order="stroke fill" fill="url(#face)" font-family="Georgia,'Times New Roman',serif" font-weight="bold">
+ <text x="20" y="83" font-size="55" letter-spacing="-8">G</text>
+ <text x="55" y="83" font-size="53" letter-spacing="-6">H</text>
 </g>
-<path d="M277 456 Q360 394 444 456" fill="none" stroke="#fff0b2" stroke-width="7" opacity=".85"/>
-<path d="M130 644H305M415 644H590" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
-<path d="m360 626 18 18-18 18-18-18z" fill="url(#g)" stroke="#9a681d" stroke-width="2"/>
-<text x="360" y="625" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-size="42" font-weight="bold" letter-spacing="5" fill="url(#g)" stroke="#895714" stroke-width="1.5" paint-order="stroke fill">GOLDEN HOME</text>
+<path d="M45 68 Q61 58 77 68" fill="none" stroke="#fff0b5" stroke-width="1.5" stroke-linecap="round" opacity=".95"/>
 </svg>
