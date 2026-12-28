@@ -44,7 +44,7 @@ export default async function HomePage() {
           <article className="design-card"><div className="design-visual design-kitchen" role="img" aria-label="تصميم مطبخ">{publicImage(content.kitchenImage) && <img className="design-photo" src={publicImage(content.kitchenImage)!} alt="تصميم مطبخ"/>}<div className="kitchen-cabinets"/><div className="kitchen-window"/><div className="kitchen-counter"/><div className="kitchen-island"/><div className="kitchen-stool stool-one"/><div className="kitchen-stool stool-two"/><div className="kitchen-pendant pendant-one"/><div className="kitchen-pendant pendant-two"/></div><div className="design-info"><span>CONCEPT / 03</span><h3>{content.kitchenTitle}</h3><p>{content.kitchenText}</p></div></article>
         </div>
       </div>
-    </section>
+    </section>}
     <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">05 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
     <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={`tel:${company.phone}`}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
   </main>;
