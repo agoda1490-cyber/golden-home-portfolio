@@ -9,7 +9,7 @@ type Category=keyof typeof categories;
 export default async function ProjectFolderPage({params}:{params:Promise<{category:string;projectId:string}>}){
  const {category:raw,projectId}=await params;if(!(raw in categories))notFound();const category=raw as Category;const supabase=await createClient();
  const [{data:project},{data:assets},{data:settings}]=await Promise.all([
-  supabase.from("projects").select("id,title,category,description,image_path,gallery_paths,video_path,video_url,published").eq("id",projectId).eq("category",category).eq("published",true).maybeSingle(),
+  supabase.from("projects").select("id,title,category,description,image_path,gallery_paths,thumbnail_path,video_path,video_url,published").eq("id",projectId).eq("category",category).eq("published",true).maybeSingle(),
   supabase.from("project_media_assets").select("id,storage_path,media_type,title,alt_text,sort_order").eq("project_id",projectId).order("sort_order",{ascending:true}),
   supabase.from("site_settings").select("service_areas,phone,whatsapp_url").eq("id",1).maybeSingle()
  ]);
@@ -17,7 +17,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
  const posterByOrder=new Map(media.filter(a=>a.media_type==="poster").map(a=>[a.sort_order,a.url]));
- const firstPoster=media.find(a=>a.media_type==="poster")?.url;
+ const firstPoster=media.find(a=>a.media_type==="poster")?.url ?? (project.thumbnail_path?.toLowerCase().endsWith(".webp") ? publicUrl(project.thumbnail_path) : undefined);
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
  const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:firstPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:firstPoster}]:[]),...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:posterByOrder.get(a.sort_order)||firstPoster}))];
  const allImages=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
