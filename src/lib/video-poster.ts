@@ -40,7 +40,8 @@ async function extractVideoPosterOnce(source: File | string): Promise<Blob> {
   if (!objectUrl) video.crossOrigin = "anonymous";
   try {
     const loaded = waitForMediaEvent(video, "loadeddata");
-    const src: string = source instanceof File ? objectUrl! : source;\n    video.src = src; video.load(); await loaded;
+    const src: string = source instanceof File ? objectUrl! : source;
+    video.src = src; video.load(); await loaded;
     if (!video.videoWidth || !video.videoHeight) throw new Error("الفيديو لا يحتوي على إطار قابل للمعاينة.");
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const candidates = [...new Set(CANDIDATE_FRAME_TIMES.filter(time => time < duration - 0.08))];
@@ -73,7 +74,8 @@ async function extractVideoPosterOnce(source: File | string): Promise<Blob> {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
-\nexport async function extractVideoPoster(source: File | string): Promise<Blob> {
+
+export async function extractVideoPoster(source: File | string): Promise<Blob> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await extractVideoPosterOnce(source); }
