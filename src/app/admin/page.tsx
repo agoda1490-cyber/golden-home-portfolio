@@ -23,7 +23,7 @@ export default async function AdminPage() {
     <HomepageEditor initialContent={(settings?.page_content ?? {}) as Record<string, string | boolean>} />
     <section className="section"><h2>إنشاء مجلد مشروع جديد</h2><p className="muted">كل مشروع له اسم وغلاف مستقل وصفحة خاصة للصور والفيديوهات.</p><ProjectForm /></section>
     <section className="section"><h2>تعديل مشروع منشور</h2><ProjectManager projects={projects ?? []} /></section>
-    <section className="section"><h2>إدارة ملفات المشاريع — الصور والفيديوهات</h2><MediaManager projects={(projects ?? []).map(project=>({id:project.id,title:project.title}))} /></section>
+    <section className="section"><h2>إدارة ملفات المشاريع — الصور والفيديوهات</h2><MediaManager projects={(projects ?? []).map(project=>({id:project.id,title:project.title,video_path:project.video_path}))} /></section>
     <section className="section"><h2>المشروعات</h2><div className="grid">{projects?.map((project) => <article className="card" key={project.id}><h3>{project.title}</h3><p className="muted">{project.description}</p><form action={deleteProject}><input type="hidden" name="id" value={project.id}/><button className="button" type="submit">حذف</button></form></article>)}</div></section>
   </main>;
 }
