@@ -44,13 +44,23 @@ export function MediaManager({projects}:{projects:Project[]}) {
   try{
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||!user)throw new Error("انتهت جلسة الدخول.");
+   const firstOrder=current.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
    for(let i=0;i<files.length;i++){
-    const file=files[i];const ext=IMAGE_TYPES[file.type]??VIDEO_TYPES[file.type];
+    const file=files[i];const ext=IMAGE_TYPES[file.type]??VIDEO_TYPES[file.type];const sortOrder=firstOrder+i;
+    if(VIDEO_TYPES[file.type]){
+     setMessage(`جارٍ استخراج صورة من الفيديو: ${file.name}`);
+     const poster=await extractVideoPoster(file);
+     const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.jpg`;
+     const {error:posterError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+     if(posterError)throw new Error(`تعذر حفظ صورة غلاف الفيديو ${file.name}: ${posterError.message}`);
+     uploaded.push(posterPath);
+     rows.push({project_id:projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${file.name}`.slice(0,120),alt_text:"",sort_order:sortOrder});
+    }
     const path=`${user.id}/${projectId}/${crypto.randomUUID()}.${ext}`;
     const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
     if(error)throw new Error(`تعذر رفع ${file.name}: ${error.message}`);
     uploaded.push(path);
-    rows.push({project_id:projectId,owner_id:user.id,storage_path:path,media_type:IMAGE_TYPES[file.type]?"image":"video",title:file.name.replace(/\.[^.]+$/,"").slice(0,120),alt_text:"",sort_order:current.length+i});
+    rows.push({project_id:projectId,owner_id:user.id,storage_path:path,media_type:IMAGE_TYPES[file.type]?"image":"video",title:file.name.replace(/\.[^.]+$/,"").slice(0,120),alt_text:"",sort_order:sortOrder});
     setProgress(Math.round((i+1)/files.length*85));
    }
    const {error:saveError}=await supabase.from("project_media_assets").insert(rows);
