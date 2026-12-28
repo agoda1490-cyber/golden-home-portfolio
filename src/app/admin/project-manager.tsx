@@ -46,8 +46,8 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       if (authError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
       const videoUrl = supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
       const poster = await extractVideoPoster(videoUrl);
-      newPath = `${user.id}/${crypto.randomUUID()}.jpg`;
-      const { error: uploadError } = await supabase.storage.from("project-media").upload(newPath, poster, { contentType: "image/jpeg", upsert: false });
+      newPath = `${user.id}/${crypto.randomUUID()}.webp`;
+      const { error: uploadError } = await supabase.storage.from("project-media").upload(newPath, poster, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
       if (uploadError) throw new Error(`تعذر رفع غلاف الفيديو: ${uploadError.message}`);
       setMessage("تم استخراج الصورة، جارٍ ربطها بالمشروع...");
       const response = await fetch("/api/admin/projects", {
