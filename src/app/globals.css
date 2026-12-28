@@ -134,5 +134,5 @@
 /* Refined directional icons in primary calls to action */
 .button .cta-arrow{display:inline-grid;place-items:center;margin-inline-start:12px;color:#fff;vertical-align:middle}
 .button .cta-arrow svg{width:17px;height:17px;display:block;transition:transform .22s ease}
-.button:hover .cta-arrow svg{transform:translate(2px,-2px)}
+.button:hover .cta-arrow svg{transform:translateX(3px)}
 .button:focus-visible{outline:2px solid #142235;outline-offset:4px}
