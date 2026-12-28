@@ -136,3 +136,10 @@
 .button .cta-arrow svg{width:17px;height:17px;display:block;transition:transform .22s ease}
 .button:hover .cta-arrow svg{transform:translateX(3px)}
 .button:focus-visible{outline:2px solid #142235;outline-offset:4px}
+
+/* Consistent horizontal arrows across public pages */
+.nav-cta .cta-arrow{display:inline-grid;place-items:center;margin-inline-start:9px;color:var(--gold);vertical-align:middle}
+.nav-cta .cta-arrow svg{width:16px;height:16px;display:block;transition:transform .22s ease}
+.nav-cta:hover .cta-arrow svg{transform:translateX(3px)}
+.project-mark{display:grid;place-items:center;flex:none}
+.project-mark svg{width:20px;height:20px;display:block}
