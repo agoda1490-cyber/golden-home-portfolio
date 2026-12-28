@@ -23,7 +23,7 @@ export default async function HomePage() {
     <header className="topbar container">
       <Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link>
       <nav className="nav-links" aria-label="التنقل"><a href="#about">من نحن</a><a href="#designs">أفكار وتصميمات</a><a href="#services">ماذا نقدم</a><a href="#services">سابقة الأعمال</a></nav>
-      <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span>↗</span></Link>
+      <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span className="cta-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></Link>
     </header>
     {content.showHero !== false && <section className="hero"><div className="hero-grid container">
       <div className="hero-copy"><div className="eyebrow"><span/> {content.heroEyebrow}</div><h1>{content.heroTitle}<br/><em>{content.heroAccent}</em></h1><p>{company.about}</p>
