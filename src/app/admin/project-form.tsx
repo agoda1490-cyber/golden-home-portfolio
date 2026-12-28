@@ -39,8 +39,8 @@ export function ProjectForm(){
       if(video instanceof File&&video.size>0){
         setMessage("جارٍ تجهيز صورة معاينة الفيديو...");
         const poster=await extractVideoPoster(video);
-        thumbnailPath=`${user.id}/${crypto.randomUUID()}.jpg`;
-        const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/jpeg",upsert:false});
+        thumbnailPath=`${user.id}/${crypto.randomUUID()}.webp`;
+        const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
         if(posterError)throw new Error(`تعذر رفع صورة المعاينة: ${posterError.message}`);
         uploaded.push(thumbnailPath);
         setMessage("جارٍ رفع الفيديو...");
