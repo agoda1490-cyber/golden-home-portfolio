@@ -6,6 +6,7 @@ import { ProjectForm } from "./project-form";
 import { ProjectManager } from "./project-manager";
 import { MediaManager } from "./media-manager";
 import { HomepageEditor } from "./homepage-editor";
+import { HomepageEditor } from "./homepage-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function AdminPage() {
   if (error) throw new Error("تعذر تحميل المشروعات.");
   return <main className="container"><header className="topbar"><h1>إدارة Golden Home</h1><Link className="gold" href="/">عرض الموقع</Link></header>
     <section className="section"><h2>بيانات الشركة</h2><form className="form" action={saveSettings}><input name="company_name" aria-label="اسم الشركة" defaultValue={settings?.company_name ?? "Golden Home"} required maxLength={120}/><textarea name="about" aria-label="نبذة الشركة" defaultValue={settings?.about ?? ""} rows={4} maxLength={3000}/><input name="service_areas" aria-label="مناطق العمل" defaultValue={settings?.service_areas ?? "القاهرة والجيزة"} maxLength={200}/><input name="phone" aria-label="رقم الهاتف" defaultValue={settings?.phone ?? "01092121548"} maxLength={30}/><input name="whatsapp_url" aria-label="رابط واتساب" type="url" defaultValue={settings?.whatsapp_url ?? "https://wa.me/201092121548"} required/><button className="button" type="submit">حفظ بيانات الشركة</button></form></section>
+    <HomepageEditor initialContent={(settings?.page_content ?? {}) as Record<string, string | boolean>} />
     <section className="section"><h2>إضافة مشروع</h2><ProjectForm /></section>
     <section className="section"><h2>تعديل مشروع منشور</h2><ProjectManager projects={projects ?? []} /></section>
     <section className="section"><h2>إدارة الصور والوسائط</h2><MediaManager projects={(projects ?? []).map(project=>({id:project.id,title:project.title}))} /></section>
