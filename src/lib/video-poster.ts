@@ -65,7 +65,9 @@ async function extractVideoPosterOnce(source: File | string): Promise<Blob> {
     }
     if (!bestFrame || bestScore < 0) throw new Error("لم نعثر على إطار واضح غير أسود داخل الفيديو. جرّب فيديو آخر.");
     context.putImageData(bestFrame, 0, 0);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر ترميز صورة الغلاف بصيغة WebP.")), "image/webp", 0.82));
+    const poster = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تعذر ترميز صورة الغلاف بصيغة WebP.")), "image/webp", 0.82));
+    if (poster.type !== "image/webp") throw new Error("المتصفح لم يدعم ترميز WebP؛ لم يتم حفظ الغلاف بصيغة خاطئة.");
+    return poster;
   } catch (error) {
     if (error instanceof DOMException && error.name === "SecurityError") throw new Error("المتصفح منع قراءة الفيديو بسبب إعدادات الوصول إلى الملف.");
     throw error;
