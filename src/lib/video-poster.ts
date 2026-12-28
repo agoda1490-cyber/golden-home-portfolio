@@ -5,7 +5,7 @@ export async function extractVideoPoster(source: File | string): Promise<Blob> {
   video.playsInline = true;
   video.preload = "auto";
   video.crossOrigin = objectUrl ? null : "anonymous";
-  const src = objectUrl ?? source;
+  const src: string = source instanceof File ? objectUrl! : source;
 
   const waitFor = (eventName: "loadeddata" | "seeked") =>
     new Promise<void>((resolve, reject) => {
