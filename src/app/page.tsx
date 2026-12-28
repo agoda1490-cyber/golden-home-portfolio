@@ -22,7 +22,7 @@ export default async function HomePage() {
   return <main>
     <header className="topbar container">
       <Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link>
-      <nav className="nav-links" aria-label="التنقل"><a href="#services">خدماتنا</a><a href="#designs">أفكار التصميم</a><a href="#services">سابقة الأعمال</a><a href="#about">عن الشركة</a></nav>
+      <nav className="nav-links" aria-label="التنقل"><a href="#about">من نحن</a><a href="#designs">أفكار وتصميمات</a><a href="#services">ماذا نقدم</a><a href="#services">سابقة الأعمال</a></nav>
       <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span>↗</span></Link>
     </header>
     {content.showHero !== false && <section className="hero"><div className="hero-grid container">
@@ -32,12 +32,9 @@ export default async function HomePage() {
       <div className="hero-art" aria-label="تصميم معماري عصري"><div className="art-frame">{publicImage(content.heroImage) ? <img className="hero-custom-image" src={publicImage(content.heroImage)!} alt="الصورة الرئيسية من Golden Home"/> : <div className="hero-image-placeholder" aria-hidden="true"/>}</div><div className="art-caption"><span>GOLDEN HOME</span><small>CRAFTED WITH CARE</small></div></div>
     </div><div className="hero-bottom container"><span>القاهرة والجيزة</span><span>تصميم وتنفيذ وتشطيب</span><span>جودة تبدأ من التفاصيل</span></div></section>}
     {content.showIntro !== false && <section className="intro container" id="about"><div className="section-kicker">01 / من نحن</div><div><h2>{content.introTitle}<br/><em>{content.introAccent}</em></h2></div><p>{content.introText}</p></section>}
-    <section className="services-section" id="services"><div className="container"><div className="section-head"><div><div className="section-kicker">02 / ماذا نقدم</div><h2>حلول متكاملة <em>لمساحتك</em></h2></div><p>خدمات مدروسة، وتنفيذ يهتم بما تراه<br/>وبكل تفصيلة قد لا تراها.</p></div>
-      <div className="service-grid">{services.map((service) => <Link className="service-card" href={`/portfolio/${["interior", "exterior", "landscape"][Number(service.number) - 1]}`} key={service.number}><div className="service-top"><span>{service.number}</span><span className="service-arrow">↗</span></div><div className="service-symbol">{service.number === "01" ? "⌂" : service.number === "02" ? "▥" : "✳"}</div><h3>{service.title}</h3><p>{service.description}</p><small>{service.detail}</small></Link>)}</div>
-    </div></section>
     {content.showDesigns !== false && <section className="design-inspiration" id="designs">
       <div className="container">
-        <div className="section-head"><div><div className="section-kicker">03 / أفكار وتصميمات</div><h2>{content.designsTitle} <em>{content.designsAccent}</em></h2></div><p>{content.designsIntro}</p></div>
+        <div className="section-head"><div><div className="section-kicker">02 / أفكار وتصميمات</div><h2>{content.designsTitle} <em>{content.designsAccent}</em></h2></div><p>{content.designsIntro}</p></div>
         <div className="design-grid">
           <article className="design-card"><div className="design-visual design-lounge" role="img" aria-label="تصميم ريسبشن">{publicImage(content.loungeImage) && <img className="design-photo" src={publicImage(content.loungeImage)!} alt="تصميم ريسبشن"/>}<div className="lounge-window"/><div className="lounge-wall"/><div className="lounge-art"/><div className="lounge-sofa"><i/><i/><i/></div><div className="lounge-table"/><div className="lounge-rug"/></div><div className="design-info"><span>CONCEPT / 01</span><h3>{content.loungeTitle}</h3><p>{content.loungeText}</p></div></article>
           <article className="design-card"><div className="design-visual design-bedroom" role="img" aria-label="تصميم غرفة نوم">{publicImage(content.bedroomImage) && <img className="design-photo" src={publicImage(content.bedroomImage)!} alt="تصميم غرفة نوم"/>}<div className="bedroom-ceiling"/><div className="bedroom-wall"><i/><i/><i/></div><div className="bedroom-headboard"/><div className="bedroom-bed"><i/><b/></div><div className="bedroom-side side-left"/><div className="bedroom-side side-right"/><div className="bedroom-rug"/></div><div className="design-info"><span>CONCEPT / 02</span><h3>{content.bedroomTitle}</h3><p>{content.bedroomText}</p></div></article>
@@ -45,7 +42,10 @@ export default async function HomePage() {
         </div>
       </div>
     </section>}
-    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">05 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
+    <section className="services-section" id="services"><div className="container"><div className="section-head"><div><div className="section-kicker">03 / ماذا نقدم</div><h2>حلول متكاملة <em>لمساحتك</em></h2></div><p>خدمات مدروسة، وتنفيذ يهتم بما تراه<br/>وبكل تفصيلة قد لا تراها.</p></div>
+      <div className="service-grid">{services.map((service) => <Link className="service-card" href={`/portfolio/${["interior", "exterior", "landscape"][Number(service.number) - 1]}`} key={service.number}><div className="service-top"><span>{service.number}</span><span className="service-arrow">↗</span></div><div className="service-symbol">{service.number === "01" ? "⌂" : service.number === "02" ? "▥" : "✳"}</div><h3>{service.title}</h3><p>{service.description}</p><small>{service.detail}</small></Link>)}</div>
+    </div></section>
+    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">04 / لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
     <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={`tel:${company.phone}`}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
   </main>;
 }
