@@ -8,7 +8,7 @@ import { MediaManager } from "./media-manager";
 import { HomepageEditor } from "./homepage-editor";
 
 type Project = { id:string; title:string; category:string|null; description:string; published:boolean; image_path:string|null; gallery_paths:string[]|null; video_path:string|null; thumbnail_path:string|null };
-type Settings = { company_name?:string|null; about?:string|null; service_areas?:string|null; phone?:string|null; whatsapp_url?:string|null; page_content?:Record<string,string|boolean>|null };
+type Settings = { company_name?:string|null; about?:string|null; service_areas?:string|null; phone?:string|null; whatsapp_url?:string|null; page_content?:unknown };
 type Props = { settings:Settings|null; projects:Project[]; saveSettings:(data:FormData)=>void|Promise<void> };
 
 const sections = [
