@@ -3,10 +3,10 @@
 type FrameProps = { videoSrc: string; fallbackSrc?: string | null; alt: string; className?: string };
 type VideoProps = { src: string; poster?: string | null; title: string };
 
-// Only display a real frame extracted from the video. Never substitute a designed placeholder.
+// A video cover is always a persisted frame extracted from that exact video.
 export function VideoFrameImage({ fallbackSrc, alt, className }: FrameProps) {
   if (!fallbackSrc) return null;
-  return <img src={fallbackSrc} alt={alt} className={className} loading="eager" decoding="async" />;
+  return <img src={fallbackSrc} alt={alt} className={className} loading="eager" decoding="async" fetchPriority="high" />;
 }
 
 export function VideoWithFramePoster({ src, poster, title }: VideoProps) {
