@@ -15,6 +15,7 @@ function useVideoFrame(videoSrc: string) {
   useEffect(() => {
     if (!videoSrc) return;
     let cancelled = false;
+    let candidateIndex = 0;
     const source = document.createElement("video");
     source.crossOrigin = "anonymous";
     source.muted = true;
@@ -22,42 +23,62 @@ function useVideoFrame(videoSrc: string) {
     source.preload = "auto";
     source.src = videoSrc;
 
-    const capture = () => {
-      if (cancelled || !source.videoWidth || !source.videoHeight) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = source.videoWidth;
-        canvas.height = source.videoHeight;
-        const context = canvas.getContext("2d");
-        if (!context) return;
-        context.drawImage(source, 0, 0, canvas.width, canvas.height);
-        const image = canvas.toDataURL("image/jpeg", 0.88);
-        if (!cancelled) setFrame(image);
-      } catch {
-        // Keep the saved poster as a fallback if the browser blocks canvas access.
-      }
+    const seekCandidates = () => {
+      const duration = source.duration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      const candidates = [0.12, 0.25, 0.4, 0.6].map((ratio) =>
+        Math.min(Math.max(0.35, duration * ratio), Math.max(0.1, duration - 0.1))
+      );
+      const seekNext = () => {
+        if (cancelled || candidateIndex >= candidates.length) return;
+        const target = candidates[candidateIndex++];
+        try {
+          source.currentTime = target;
+        } catch {
+          seekNext();
+        }
+      };
+      source.addEventListener("seeked", () => {
+        if (cancelled || !source.videoWidth || !source.videoHeight) {
+          seekNext();
+          return;
+        }
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = source.videoWidth;
+          canvas.height = source.videoHeight;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context) {
+            seekNext();
+            return;
+          }
+          context.drawImage(source, 0, 0, canvas.width, canvas.height);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let brightness = 0;
+          const sampleCount = Math.min(120, Math.floor(pixels.length / 16));
+          for (let i = 0; i < sampleCount; i++) {
+            const offset = i * 16;
+            brightness += (pixels[offset] + pixels[offset + 1] + pixels[offset + 2]) / 3;
+          }
+          const averageBrightness = brightness / Math.max(1, sampleCount);
+          if (averageBrightness < 9) {
+            seekNext();
+            return;
+          }
+          const image = canvas.toDataURL("image/jpeg", 0.9);
+          if (!cancelled) setFrame(image);
+        } catch {
+          // If canvas access is blocked, keep the visual fallback instead.
+        }
+      });
+      seekNext();
     };
 
-    const seekToFrame = () => {
-      if (cancelled || !Number.isFinite(source.duration)) return;
-      const target = Math.min(1.5, Math.max(0.15, source.duration * 0.12));
-      try {
-        source.currentTime = target;
-      } catch {
-        capture();
-      }
-    };
-
-    source.addEventListener("loadedmetadata", seekToFrame);
-    source.addEventListener("seeked", capture);
-    source.addEventListener("loadeddata", capture);
+    source.addEventListener("loadedmetadata", seekCandidates, { once: true });
     source.load();
 
     return () => {
       cancelled = true;
-      source.removeEventListener("loadedmetadata", seekToFrame);
-      source.removeEventListener("seeked", capture);
-      source.removeEventListener("loadeddata", capture);
       source.pause();
       source.removeAttribute("src");
       source.load();
