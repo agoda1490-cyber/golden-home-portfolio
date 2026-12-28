@@ -69,7 +69,7 @@ export async function PATCH(request: Request) {
   const validGallery = galleryPaths !== null && galleryPaths.length <= 30 &&
     new Set(galleryPaths).size === galleryPaths.length &&
     galleryPaths.every((path) => isOwnedFile(path,user.id,["jpg","png","webp"]));
-  if (!id || !title || title.length > 120 || description.length > 1000 || !["interior","exterior","landscape"].includes(category) || typeof published !== "boolean" || (published && videoPath !== null && thumbnailPath === null) ||
+  if (!id || !title || title.length > 120 || description.length > 1000 || !["interior","exterior","landscape"].includes(category) || typeof published !== "boolean" || (published && videoPath !== null && (thumbnailPath === null || !thumbnailPath.toLowerCase().endsWith(".webp"))) ||
       !validGallery || !(imagePath === null || (typeof imagePath === "string" && isOwnedFile(imagePath,user.id,["jpg","png","webp"]))) || !(videoPath === null || (typeof videoPath === "string" && isOwnedFile(videoPath,user.id,["mp4","webm","mov"]))) ||
       !(thumbnailPath === null || (typeof thumbnailPath === "string" && isOwnedFile(thumbnailPath,user.id,["jpg","webp"])))) {
     return NextResponse.json({ error: "تأكد من بيانات المشروع قبل الحفظ." }, { status: 400 });
