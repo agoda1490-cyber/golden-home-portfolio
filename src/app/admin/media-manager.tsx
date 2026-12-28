@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { extractVideoPoster } from "@/lib/video-poster";
 
 type Project = { id:string; title:string };
 type Asset = { id:string; project_id:string; storage_path:string; media_type:string; title:string; alt_text:string; sort_order:number; created_at:string };
@@ -39,7 +40,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
  async function upload(){
   if(!selected||!files.length||busy)return;
   setBusy(true);setProgress(0);setMessage("");
-  const uploaded:string[]=[];const rows:{project_id:string;owner_id:string;storage_path:string;media_type:"image"|"video";title:string;alt_text:string;sort_order:number}[]=[];
+  const uploaded:string[]=[];const rows:{project_id:string;owner_id:string;storage_path:string;media_type:"image"|"video"|"poster";title:string;alt_text:string;sort_order:number}[]=[];
   try{
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||!user)throw new Error("انتهت جلسة الدخول.");
@@ -73,13 +74,13 @@ export function MediaManager({projects}:{projects:Project[]}) {
   finally{setBusy(false);}
  }
  return <section className="media-manager folder-admin">
-  <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف عددًا من الصور والفيديوهات لكل مشروع، وستظهر داخل صفحته الخاصة.</p></div><span className="media-count">{current.length} ملف</span></div>
+  <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
   <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
   {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
-  <div className="folder-assets-grid">{current.map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;return <article className="folder-asset" key={asset.id}>{asset.media_type==="image"?<img src={url} alt={asset.title}/>:<video src={url} controls preload="metadata"/>}<div><strong>{asset.media_type==="video"?"فيديو":"صورة"}</strong><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></div></article>;})}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
+  <div className="folder-assets-grid">{current.filter(asset=>asset.media_type!=="poster").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;const poster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);const posterUrl=poster?supabase.storage.from("project-media").getPublicUrl(poster.storage_path).data.publicUrl:undefined;return <article className="folder-asset" key={asset.id}>{asset.media_type==="image"?<img src={url} alt={asset.title}/>:<video src={url} poster={posterUrl} controls playsInline preload="metadata"/>}<div><strong>{asset.media_type==="video"?"فيديو":"صورة"}</strong><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></div></article>;})}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
   <p role="status" aria-live="polite">{message}</p>
  </section>;
 }
