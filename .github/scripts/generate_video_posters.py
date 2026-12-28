@@ -8,7 +8,7 @@ from PIL import Image, ImageStat, ImageFilter
 BASE = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 BUCKET = "project-media"
-HEADERS = {"apikey": KEY}
+HEADERS = {"apikey": KEY, "Authorization": f"Bearer {KEY}"}
 REST = f"{BASE}/rest/v1"
 STORAGE = f"{BASE}/storage/v1"
 
