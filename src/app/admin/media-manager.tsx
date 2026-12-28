@@ -27,53 +27,57 @@ export function MediaManager({projects}:{projects:Project[]}) {
   if(error){setMessage("تعذر تحميل ملفات المشروع.");return;} setAssets(data??[]);
  }
  useEffect(()=>{void refresh();},[projectId]);
- // One-time automatic backfill for older projects. New uploads already create their poster in upload().
+ // Automatically backfill missing posters for legacy videos when the admin media manager loads.
  useEffect(()=>{
   if(migrationStarted.current)return;
   migrationStarted.current=true;
-  let cancelled=false;
   async function backfillMissingPosters(){
    try{
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError||!user)return;
-    const {data:allAssets,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,sort_order");
+    const {data:allAssets,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order");
     if(error)throw error;
     const existing=allAssets??[];
     const posterOrders=new Set(existing.filter(a=>a.media_type==="poster").map(a=>`${a.project_id}:${a.sort_order}`));
-    const postersByProject=new Set(existing.filter(a=>a.media_type==="poster").map(a=>a.project_id));
-    const tasks:{projectId:string;title:string;url:string;sortOrder:number}[]=[];
+    const legacyPosterProjects=new Set(existing.filter(a=>a.media_type==="poster"&&a.alt_text==="legacy-video-poster").map(a=>a.project_id));
+    const tasks:{projectId:string;title:string;url:string;sortOrder:number;legacy:boolean}[]=[];
     for(const project of projects){
      const projectAssets=existing.filter(a=>a.project_id===project.id);
-     if(project.video_path&&!postersByProject.has(project.id)){
+     if(project.video_path&&!legacyPosterProjects.has(project.id)){
       const sortOrder=projectAssets.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
-      tasks.push({projectId:project.id,title:project.title,url:supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl,sortOrder});
+      tasks.push({projectId:project.id,title:project.title,url:supabase.storage.from("project-media").getPublicUrl(project.video_path).data.publicUrl,sortOrder,legacy:true});
      }
      for(const video of projectAssets.filter(a=>a.media_type==="video")){
       if(posterOrders.has(`${project.id}:${video.sort_order}`))continue;
-      tasks.push({projectId:project.id,title:video.storage_path.split("/").pop()||project.title,url:supabase.storage.from("project-media").getPublicUrl(video.storage_path).data.publicUrl,sortOrder:video.sort_order});
+      tasks.push({projectId:project.id,title:video.title||video.storage_path.split("/").pop()||project.title,url:supabase.storage.from("project-media").getPublicUrl(video.storage_path).data.publicUrl,sortOrder:video.sort_order,legacy:false});
      }
     }
-    if(!tasks.length)return;
-    setMessage(`جارٍ إنشاء وحفظ أغلفة تلقائية لـ ${tasks.length} فيديو قديم...`);
-    for(let i=0;i<tasks.length;i++){
-     if(cancelled)return;
-     const task=tasks[i];
-     try{
-      const poster=await extractVideoPoster(task.url);
-      const posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.jpg`;
-      const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
-      if(uploadError)throw uploadError;
-      const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:task.projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${task.title}`.slice(0,120),alt_text:"صورة ثابتة مستخرجة تلقائيًا من الفيديو",sort_order:task.sortOrder});
-      if(insertError){await supabase.storage.from("project-media").remove([posterPath]);throw insertError;}
-     }catch(error){console.error("Automatic video poster generation failed",task.projectId,error);}
-     setProgress(Math.round((i+1)/tasks.length*100));
+    if(!tasks.length){setMessage("כל הסרטונים שנבדקו כוללים أغلفة محفوظة بالفعل.");return;}
+    setProgress(0);
+    setMessage(`جارٍ إنشاء وحفظ أغلفة حقيقية من ${tasks.length} فيديو...`);
+    let completed=0,failed=0;
+    for(const task of tasks){
+     let saved=false,lastError:unknown;
+     for(let attempt=1;attempt<=3&&!saved;attempt++){
+      let posterPath:string|undefined;
+      try{
+       const poster=await extractVideoPoster(task.url);
+       posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.jpg`;
+       const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+       if(uploadError)throw uploadError;
+       const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:task.projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${task.title}`.slice(0,120),alt_text:task.legacy?"legacy-video-poster":"video-poster",sort_order:task.sortOrder});
+       if(insertError){await supabase.storage.from("project-media").remove([posterPath]);throw insertError;}
+       saved=true;
+      }catch(error){lastError=error;if(posterPath)await supabase.storage.from("project-media").remove([posterPath]);if(attempt<3)await new Promise(resolve=>window.setTimeout(resolve,800*attempt));}
+     }
+     if(saved)completed++;else{failed++;console.error("Automatic video poster generation failed",task.projectId,lastError);}
+     setProgress(Math.round(((completed+failed)/tasks.length)*100));
     }
-    setMessage("اكتمل الفحص التلقائي وحفظ صور الفيديوهات المتاحة.");
+    setMessage(failed? `تم حفظ ${completed} غلافًا، وتعذر إنشاء ${failed}. راجع صيغة الفيديو أو صلاحيات التخزين.` : `تم استخراج وحفظ ${completed} غلافًا حقيقيًا من الفيديوهات. ستظهر مباشرة في الزيارات القادمة.`);
     await refresh();
-   }catch(error){console.error("Automatic poster backfill failed",error);setMessage("تعذر إكمال الفحص التلقائي للأغلفة. سيتم إعادة المحاولة عند فتح لوحة الإدارة مرة أخرى.");}
+   }catch(error){console.error("Automatic poster backfill failed",error);setMessage("تعذر إكمال الفحص التلقائي للأغلفة. افتح لوحة الإدارة مرة أخرى لإعادة المحاولة.");}
   }
   void backfillMissingPosters();
-  return ()=>{cancelled=true;};
  },[projects,supabase]);
  function selectFiles(list:FileList|null){
   if(!list)return;
