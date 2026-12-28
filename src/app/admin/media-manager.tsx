@@ -63,7 +63,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
       try{
        const poster=await extractVideoPoster(task.url);
        posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.jpg`;
-       const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+       const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",cacheControl:"31536000",upsert:false});
        if(uploadError)throw uploadError;
        const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:task.projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${task.title}`.slice(0,120),alt_text:task.legacy?"legacy-video-poster":"video-poster",sort_order:task.sortOrder});
        if(insertError){await supabase.storage.from("project-media").remove([posterPath]);throw insertError;}
