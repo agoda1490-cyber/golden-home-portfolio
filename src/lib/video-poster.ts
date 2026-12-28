@@ -33,14 +33,14 @@ function scoreFrame(context: CanvasRenderingContext2D, width: number, height: nu
   return mean * 0.65 + Math.sqrt(variance / count) * 1.8;
 }
 
-export async function extractVideoPoster(source: File | string): Promise<Blob> {
+async function extractVideoPosterOnce(source: File | string): Promise<Blob> {
   const objectUrl = source instanceof File ? URL.createObjectURL(source) : null;
   const video = document.createElement("video");
   video.muted = true; video.playsInline = true; video.preload = "auto";
   if (!objectUrl) video.crossOrigin = "anonymous";
   try {
     const loaded = waitForMediaEvent(video, "loadeddata");
-    video.src = objectUrl ?? source; video.load(); await loaded;
+    const src: string = source instanceof File ? objectUrl! : source;\n    video.src = src; video.load(); await loaded;
     if (!video.videoWidth || !video.videoHeight) throw new Error("الفيديو لا يحتوي على إطار قابل للمعاينة.");
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const candidates = [...new Set(CANDIDATE_FRAME_TIMES.filter(time => time < duration - 0.08))];
@@ -72,4 +72,15 @@ export async function extractVideoPoster(source: File | string): Promise<Blob> {
     video.pause(); video.removeAttribute("src"); video.load();
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
+}
+\nexport async function extractVideoPoster(source: File | string): Promise<Blob> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try { return await extractVideoPosterOnce(source); }
+    catch (error) {
+      lastError = error;
+      if (attempt < 3) await new Promise(resolve => window.setTimeout(resolve, attempt * 450));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("تعذر إنشاء صورة الغلاف بعد عدة محاولات.");
 }
