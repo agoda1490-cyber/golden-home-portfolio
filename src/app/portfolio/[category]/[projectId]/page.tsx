@@ -16,8 +16,8 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  if(!project)notFound();
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
- const posterByOrder=new Map(media.filter(a=>a.media_type==="poster").map(a=>[a.sort_order,a.url]));
- const firstPoster=media.find(a=>a.media_type==="poster")?.url ?? (project.thumbnail_path?.toLowerCase().endsWith(".webp") ? publicUrl(project.thumbnail_path) : undefined);
+ const posterByOrder=new Map(media.filter(a=>a.media_type==="poster"&&a.storage_path.toLowerCase().endsWith(".webp")).map(a=>[a.sort_order,a.url]));
+ const firstPoster=media.find(a=>a.media_type==="poster"&&a.storage_path.toLowerCase().endsWith(".webp"))?.url ?? (project.thumbnail_path?.toLowerCase().endsWith(".webp") ? publicUrl(project.thumbnail_path) : undefined);
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
  const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:firstPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:firstPoster}]:[]),...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:posterByOrder.get(a.sort_order)||firstPoster}))];
  const allImages=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
