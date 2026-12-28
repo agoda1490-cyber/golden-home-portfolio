@@ -16,7 +16,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  if(!project)notFound();
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
- const legacyPoster=project.thumbnail_path?publicUrl(project.thumbnail_path):undefined;
+ const legacyPoster=undefined;
  const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:legacyPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:legacyPoster}]:[])];
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
  const allImages=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
@@ -29,7 +29,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
   <section className="project-detail container">
    <Link className="text-link" href={`/portfolio/${category}`}>← العودة إلى {categories[category]}</Link>
    <div className="project-detail-heading"><div className="section-kicker">GOLDEN HOME / PROJECT FILE</div><h1>{project.title}</h1><p>{project.description||"تفاصيل تنفيذ المشروع من Golden Home."}</p></div>
-   {cover?<div className="project-detail-cover">{videos[0]?.url?<VideoFrameImage videoSrc={videos[0].url} fallbackSrc={cover} alt={`مشروع ${project.title}`}/>:<img src={cover} alt={`مشروع ${project.title}`}/>}<span>GOLDEN HOME · {categories[category]}</span></div>:null}
+   {cover?<div className="project-detail-cover">{videos[0]?.url?<VideoFrameImage videoSrc={videos[0].url} alt={`مشروع ${project.title}`}/>:<img src={cover} alt={`مشروع ${project.title}`}/>}<span>GOLDEN HOME · {categories[category]}</span></div>:null}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT GALLERY</div><h2>صور المشروع</h2></div><span>{allImages.length} صورة</span></div>
    {allImages.length?<div className="project-detail-image-grid">{allImages.map((item,index)=><figure key={item.id}><img src={item.url} alt={item.alt} loading={index<4?"eager":"lazy"}/><figcaption>{item.title}</figcaption></figure>)}</div>:<p className="project-detail-empty">لم تتم إضافة صور لهذا المشروع بعد.</p>}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT FILMS</div><h2>فيديوهات المشروع</h2></div><span>{allVideos.length} فيديو</span></div>
