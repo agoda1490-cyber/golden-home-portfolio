@@ -204,3 +204,5 @@
 .video-frame-placeholder small{font:9px 'DM Sans',sans-serif;letter-spacing:2.5px;color:#aeb8c1}
 .project-folder-cover .video-frame-placeholder{width:100%;height:100%}
 .project-detail-cover .video-frame-placeholder{width:100%;height:100%}
+
+.video-poster-unavailable{display:grid;place-items:center;min-height:180px;aspect-ratio:16/9;background:#18232d;color:#d8c7a3;font-size:13px;text-align:center;padding:20px}
