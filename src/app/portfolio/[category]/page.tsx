@@ -19,7 +19,7 @@ export default async function PortfolioCategoryPage({params}:{params:Promise<{ca
  ]);
  if(error)throw new Error("تعذر تحميل مشروعات القسم.");
  const ids=(projects??[]).map(p=>p.id);
- const {data:assets}=ids.length?await supabase.from("project_media_assets").select("project_id,storage_path,media_type,sort_order").in("project_id",ids).eq("media_type","poster"): {data:[] as {project_id:string;storage_path:string;media_type:string;sort_order:number}[]};
+ const {data:assets}=ids.length?await supabase.from("project_media_assets").select("project_id,storage_path,media_type,sort_order").in("project_id",ids).eq("media_type","poster").like("storage_path","%.webp"): {data:[] as {project_id:string;storage_path:string;media_type:string;sort_order:number}[]};
  const posterByProject=new Map<string,string>();for(const a of assets??[])if(!posterByProject.has(a.project_id))posterByProject.set(a.project_id,a.storage_path);for(const project of projects??[])if(project.thumbnail_path?.toLowerCase().endsWith(".webp")&&!posterByProject.has(project.id))posterByProject.set(project.id,project.thumbnail_path);
  const company=settings??{company_name:"Golden Home",service_areas:"القاهرة والجيزة",phone:"01092121548",whatsapp_url:"https://wa.me/201092121548"};
  const url=(path:string|null|undefined)=>path?supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl:null;
