@@ -1,101 +1,85 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type Draft = { id: string; file: File; preview: string; title: string; altText: string };
-type Ratio = "original" | "1:1" | "16:9" | "4:5";
+type Project = { id:string; title:string };
+type Asset = { id:string; project_id:string; storage_path:string; media_type:string; title:string; alt_text:string; sort_order:number; created_at:string };
+const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+const MAX_IMAGE=20*1024*1024, MAX_VIDEO=50*1024*1024;
 
-async function optimizeImage(file: File, ratio: Ratio, rotation: number): Promise<{ blob: Blob; width: number; height: number }> {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve,reject) => {
-      const element = new window.Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("تعذر قراءة إحدى الصور."));
-      element.src = url;
-    });
-    const swap = Math.abs(rotation) % 180 === 90;
-    const sourceWidth = swap ? image.naturalHeight : image.naturalWidth;
-    const sourceHeight = swap ? image.naturalWidth : image.naturalHeight;
-    const targetRatio = ratio === "1:1" ? 1 : ratio === "16:9" ? 16/9 : ratio === "4:5" ? 4/5 : sourceWidth/sourceHeight;
-    let cropWidth = sourceWidth, cropHeight = sourceHeight;
-    if (sourceWidth/sourceHeight > targetRatio) cropWidth = sourceHeight*targetRatio;
-    else cropHeight = sourceWidth/targetRatio;
-    const scale = Math.min(1,2000/Math.max(cropWidth,cropHeight));
-    const width = Math.max(1,Math.round(cropWidth*scale)), height = Math.max(1,Math.round(cropHeight*scale));
-    const canvas = document.createElement("canvas"); canvas.width=width; canvas.height=height;
-    const context = canvas.getContext("2d"); if(!context) throw new Error("تعذر تجهيز الصورة.");
-    context.translate(width/2,height/2); context.rotate(rotation*Math.PI/180);
-    const drawWidth = swap ? height : width, drawHeight = swap ? width : height;
-    context.drawImage(image,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);
-    const blob = await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("تعذر ضغط الصورة.")),"image/webp",.82));
-    return {blob,width,height};
-  } finally { URL.revokeObjectURL(url); }
-}
-
-export function MediaManager({ projects }: { projects: { id: string; title: string }[] }) {
-  const [projectId,setProjectId] = useState(projects[0]?.id ?? "");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [drafts,setDrafts] = useState<Draft[]>([]);
-  const [ratio,setRatio] = useState<Ratio>("original");
-  const [rotation,setRotation] = useState(0);
-  const [progress,setProgress] = useState(0);
-  const [busy,setBusy] = useState(false);
-  const [message,setMessage] = useState("");
-  const supabase = createClient();
-
-  function addFiles(files: FileList | File[]) {
-    const accepted = Array.from(files).filter(file => ["image/jpeg","image/png","image/webp"].includes(file.type) && file.size <= 20*1024*1024);
-    const next = accepted.slice(0,30-drafts.length).map(file => ({id:crypto.randomUUID(),file,preview:URL.createObjectURL(file),title:file.name.replace(/\.[^.]+$/,"").slice(0,120),altText:""}));
-    setDrafts(current=>[...current,...next]);
-    if (accepted.length !== files.length) setMessage("تم تجاهل الملفات غير الصورية أو الأكبر من 20 ميجابايت.");
+export function MediaManager({projects}:{projects:Project[]}) {
+ const supabase=createClient();
+ const [projectId,setProjectId]=useState(projects[0]?.id??"");
+ const [assets,setAssets]=useState<Asset[]>([]);
+ const [files,setFiles]=useState<File[]>([]);
+ const [busy,setBusy]=useState(false);
+ const [message,setMessage]=useState("");
+ const [progress,setProgress]=useState(0);
+ const selected=projects.find(p=>p.id===projectId);
+ const current=useMemo(()=>assets.filter(a=>a.project_id===projectId).sort((a,b)=>a.sort_order-b.sort_order),[assets,projectId]);
+ async function refresh(){
+  if(!projectId){setAssets([]);return;}
+  const {data,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order,created_at").eq("project_id",projectId).order("sort_order",{ascending:true});
+  if(error){setMessage("تعذر تحميل ملفات المشروع.");return;} setAssets(data??[]);
+ }
+ useEffect(()=>{void refresh();},[projectId]);
+ function selectFiles(list:FileList|null){
+  if(!list)return;
+  const picked=Array.from(list);
+  if(picked.length>40){setMessage("يمكن رفع 40 ملفًا في الدفعة الواحدة كحد أقصى.");return;}
+  for(const f of picked){
+   if(IMAGE_TYPES[f.type]&&f.size<=MAX_IMAGE)continue;
+   if(VIDEO_TYPES[f.type]&&f.size<=MAX_VIDEO)continue;
+   setMessage("الصورة يجب أن تكون JPG أو PNG أو WebP حتى 20MB، والفيديو MP4 أو WebM أو MOV حتى 50MB.");return;
   }
-  function updateDraft(id:string,patch:Partial<Pick<Draft,"title"|"altText">>) {
-    setDrafts(current=>current.map(item=>item.id===id?{...item,...patch}:item));
-  }
-  function removeDraft(id:string) {
-    setDrafts(current=>{const item=current.find(draft=>draft.id===id);if(item)URL.revokeObjectURL(item.preview);return current.filter(draft=>draft.id!==id);});
-  }
-  async function upload() {
-    if(busy||!drafts.length||!projectId)return;
-    setBusy(true);setProgress(0);setMessage("");
-    const uploaded:string[]=[];
-    try {
-      const {data:{user},error}=await supabase.auth.getUser();
-      if(error||!user)throw new Error("انتهت جلسة الدخول.");
-      const rows:{path:string;title:string;altText:string;sortOrder:number;width:number;height:number}[]=[];
-      for(let index=0;index<drafts.length;index++){
-        const draft=drafts[index];
-        const optimized=await optimizeImage(draft.file,ratio,rotation);
-        const path=`${user.id}/${crypto.randomUUID()}.webp`;
-        const {error:uploadError}=await supabase.storage.from("project-media").upload(path,optimized.blob,{contentType:"image/webp",upsert:false});
-        if(uploadError)throw new Error(`تعذر رفع ${draft.file.name}: ${uploadError.message}`);
-        uploaded.push(path);
-        rows.push({path,title:draft.title,altText:draft.altText,sortOrder:index,width:optimized.width,height:optimized.height});
-        setProgress(Math.round((index+1)/drafts.length*90));
-      }
-      const response=await fetch("/api/admin/media",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,assets:rows})});
-      const result:{error?:string} = await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.error??"تعذر حفظ بيانات الصور.");
-      setProgress(100);setMessage(`تم رفع وحفظ ${rows.length} صورة بصيغة WebP.`);
-      drafts.forEach(draft=>URL.revokeObjectURL(draft.preview));setDrafts([]);
-    } catch(error) {
-      if(uploaded.length)await supabase.storage.from("project-media").remove(uploaded);
-      setMessage(error instanceof Error?error.message:"حدث خطأ أثناء رفع الصور.");
-    } finally {setBusy(false);}
-  }
-
-  return <section className="media-manager">
-    <label className="media-project-select">المشروع المستهدف<select value={projectId} onChange={event=>setProjectId(event.target.value)}>{projects.map(project=><option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
-    <div className="media-manager-heading"><div><h3>مدير الوسائط</h3><p>ارفع صور المشروع، حسّن حجمها، واضبط بياناتها قبل الحفظ.</p></div><span className="media-count">{drafts.length}/30</span></div>
-    <div className="media-dropzone" role="button" tabIndex={0} onClick={()=>inputRef.current?.click()} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();inputRef.current?.click();}}} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();addFiles(event.dataTransfer.files);}}>
-      <span className="media-drop-icon">＋</span><strong>اسحب الصور هنا أو اضغط للاختيار</strong><small>JPG / PNG / WebP / HEIC حسب دعم المتصفح · حتى 20MB للصورة قبل الضغط</small>
-      <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={event=>{if(event.target.files)addFiles(event.target.files);event.target.value="";}}/>
-    </div>
-    <div className="media-edit-tools"><label>نسبة القص <select value={ratio} onChange={event=>setRatio(event.target.value as Ratio)}><option value="original">الأصلية</option><option value="1:1">1:1 مربع</option><option value="16:9">16:9 عريضة</option><option value="4:5">4:5 طولية</option></select></label><button type="button" className="button button-secondary" onClick={()=>setRotation(value=>(value+90)%360)}>تدوير 90°</button><span>التعديلات تطبق على كل الصور المحددة</span></div>
-    {drafts.length?<div className="media-draft-grid">{drafts.map((draft,index)=><article className="media-draft" key={draft.id}><div className="media-draft-preview"><img src={draft.preview} alt="معاينة قبل الرفع" style={{transform:`rotate(${rotation}deg)`}}/><button type="button" onClick={()=>removeDraft(draft.id)} aria-label="إزالة الصورة">×</button></div><label>العنوان<input value={draft.title} maxLength={120} onChange={event=>updateDraft(draft.id,{title:event.target.value})}/></label><label>النص البديل Alt Text<input value={draft.altText} maxLength={250} placeholder="وصف الصورة لبرامج قراءة الشاشة ومحركات البحث" onChange={event=>updateDraft(draft.id,{altText:event.target.value})}/></label><small>{(draft.file.size/1024/1024).toFixed(1)} MB قبل الضغط · ترتيب {index+1}</small></article>)}</div>:null}
-    {busy?<div className="media-progress" role="status"><div><span>جارٍ ضغط ورفع الصور</span><b>{progress}%</b></div><progress max="100" value={progress}/></div>:null}
-    <div className="media-manager-actions"><button type="button" className="button" disabled={busy||!drafts.length} onClick={upload}>{busy?"جارٍ الرفع...":"ضغط الصور ورفعها"}</button><span role="status" aria-live="polite">{message}</span></div>
-  </section>;
+  setFiles(picked);setMessage("");
+ }
+ async function upload(){
+  if(!selected||!files.length||busy)return;
+  setBusy(true);setProgress(0);setMessage("");
+  const uploaded:string[]=[];const rows:{project_id:string;owner_id:string;storage_path:string;media_type:"image"|"video";title:string;alt_text:string;sort_order:number}[]=[];
+  try{
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user)throw new Error("انتهت جلسة الدخول.");
+   for(let i=0;i<files.length;i++){
+    const file=files[i];const ext=IMAGE_TYPES[file.type]??VIDEO_TYPES[file.type];
+    const path=`${user.id}/${projectId}/${crypto.randomUUID()}.${ext}`;
+    const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
+    if(error)throw new Error(`تعذر رفع ${file.name}: ${error.message}`);
+    uploaded.push(path);
+    rows.push({project_id:projectId,owner_id:user.id,storage_path:path,media_type:IMAGE_TYPES[file.type]?"image":"video",title:file.name.replace(/\.[^.]+$/,"").slice(0,120),alt_text:"",sort_order:current.length+i});
+    setProgress(Math.round((i+1)/files.length*85));
+   }
+   const {error:saveError}=await supabase.from("project_media_assets").insert(rows);
+   if(saveError)throw new Error("تم رفع الملفات لكن تعذر حفظ بياناتها: "+saveError.message);
+   setProgress(100);setMessage(`تمت إضافة ${rows.length} ملفًا إلى المشروع.`);setFiles([]);await refresh();
+  }catch(e){
+   if(uploaded.length)await supabase.storage.from("project-media").remove(uploaded);
+   setMessage(e instanceof Error?e.message:"حدث خطأ أثناء الرفع.");
+  }finally{setBusy(false);}
+ }
+ async function remove(asset:Asset){
+  if(busy)return;
+  setBusy(true);setMessage("");
+  try{
+   const {error}=await supabase.from("project_media_assets").delete().eq("id",asset.id);
+   if(error)throw error;
+   const {error:storageError}=await supabase.storage.from("project-media").remove([asset.storage_path]);
+   if(storageError)throw storageError;
+   setAssets(a=>a.filter(x=>x.id!==asset.id));setMessage("تم حذف الملف من المشروع.");
+  }catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف الملف.");}
+  finally{setBusy(false);}
+ }
+ return <section className="media-manager folder-admin">
+  <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف عددًا من الصور والفيديوهات لكل مشروع، وستظهر داخل صفحته الخاصة.</p></div><span className="media-count">{current.length} ملف</span></div>
+  <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
+  {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
+  {busy?<progress max="100" value={progress}/>:null}
+  <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
+  <div className="folder-assets-grid">{current.map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;return <article className="folder-asset" key={asset.id}>{asset.media_type==="image"?<img src={url} alt={asset.title}/>:<video src={url} controls preload="metadata"/>}<div><strong>{asset.media_type==="video"?"فيديو":"صورة"}</strong><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></div></article>;})}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
+  <p role="status" aria-live="polite">{message}</p>
+ </section>;
 }
