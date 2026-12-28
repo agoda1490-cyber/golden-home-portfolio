@@ -143,3 +143,9 @@
 .nav-cta:hover .cta-arrow svg{transform:translateX(3px)}
 .project-mark{display:grid;place-items:center;flex:none}
 .project-mark svg{width:20px;height:20px;display:block}
+
+
+/* Golden Home interlocked GH house monogram */
+.brand-logo{width:52px;height:52px;display:block;object-fit:contain;border:0;flex:none;filter:drop-shadow(0 2px 3px #8a682522)}
+.footer-brand .brand-logo{width:48px;height:48px}
+@media(max-width:600px){.brand-logo{width:46px;height:46px}}
