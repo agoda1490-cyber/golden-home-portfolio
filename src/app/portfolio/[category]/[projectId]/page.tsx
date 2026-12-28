@@ -15,10 +15,12 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  if(!project)notFound();
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
- const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع"}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع"}]:[])];
+ const legacyPoster=project.thumbnail_path?publicUrl(project.thumbnail_path):undefined;
+ const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:legacyPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:legacyPoster}]:[])];
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
  const allImages=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
- const allVideos=[...videos,...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع"}))];
+ const posterByOrder=new Map(media.filter(a=>a.media_type==="poster").map(a=>[a.sort_order,a.url]));
+ const allVideos=[...videos,...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:posterByOrder.get(a.sort_order)||legacyPoster}))];
  const cover=project.image_path?publicUrl(project.image_path):project.thumbnail_path?publicUrl(project.thumbnail_path):allImages[0]?.url;
  const company=settings??{service_areas:"القاهرة والجيزة",phone:"01092121548",whatsapp_url:"https://wa.me/201092121548"};
  return <main>
@@ -30,7 +32,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT GALLERY</div><h2>صور المشروع</h2></div><span>{allImages.length} صورة</span></div>
    {allImages.length?<div className="project-detail-image-grid">{allImages.map((item,index)=><figure key={item.id}><img src={item.url} alt={item.alt} loading={index<4?"eager":"lazy"}/><figcaption>{item.title}</figcaption></figure>)}</div>:<p className="project-detail-empty">لم تتم إضافة صور لهذا المشروع بعد.</p>}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT FILMS</div><h2>فيديوهات المشروع</h2></div><span>{allVideos.length} فيديو</span></div>
-   {allVideos.length?<div className="project-detail-video-grid">{allVideos.map(video=><article key={video.id}><video src={video.url} controls playsInline preload="metadata"/><h3>{video.title}</h3></article>)}</div>:<p className="project-detail-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد.</p>}
+   {allVideos.length?<div className="project-detail-video-grid">{allVideos.map(video=><article key={video.id}><video src={video.url} poster={video.poster} controls playsInline preload="metadata"/><h3>{video.title}</h3></article>)}</div>:<p className="project-detail-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد.</p>}
   </section>
   <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">لنبدأ معًا</div><h2>هل لديك مشروع<br/><em>مشابه؟</em></h2><p>يسعدنا مساعدتك في تحويل فكرتك إلى واقع.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span className="cta-arrow">→</span></Link></div></section>
   <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={`tel:${company.phone}`}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
