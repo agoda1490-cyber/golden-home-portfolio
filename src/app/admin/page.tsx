@@ -6,7 +6,6 @@ import { ProjectForm } from "./project-form";
 import { ProjectManager } from "./project-manager";
 import { MediaManager } from "./media-manager";
 import { HomepageEditor } from "./homepage-editor";
-import { HomepageEditor } from "./homepage-editor";
 
 export const dynamic = "force-dynamic";
 
