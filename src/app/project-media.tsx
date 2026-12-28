@@ -9,11 +9,8 @@ type Props = { title: string; images: MediaImage[]; videoUrl: string | null; pos
 export function ProjectMedia({ title, images, videoUrl, poster }: Props) {
   const [activeImage, setActiveImage] = useState<number | null>(null);
   const [videoLoaded, setVideoLoaded] = useState(false);
-  const [posterFailed, setPosterFailed] = useState(false);
-
-  useEffect(() => {
-    setPosterFailed(false);
-  }, [poster]);
+  const [posterFailure, setPosterFailure] = useState<{ src: string | null; failed: boolean }>({ src: null, failed: false });
+  const posterFailed = posterFailure.src === poster && posterFailure.failed;
 
   useEffect(() => {
     if (activeImage === null) return;
@@ -36,7 +33,7 @@ export function ProjectMedia({ title, images, videoUrl, poster }: Props) {
       {videoUrl ? <div className="project-video-shell">
         {videoLoaded ? <video className="project-video" src={videoUrl} poster={poster ?? undefined} controls playsInline preload="metadata" autoPlay aria-label={`فيديو ${title}`} onError={(event) => { const video = event.currentTarget; console.error("Project video failed to load", video.error?.code, video.error?.message); }} /> :
           <button className="video-load-button" type="button" onClick={() => setVideoLoaded(true)} aria-label={`تشغيل فيديو ${title}`}>
-            {poster && !posterFailed ? <img className="video-poster-image" src={poster} alt={`غلاف فيديو ${title}`} loading="eager" fetchPriority="high" decoding="async" onError={() => setPosterFailed(true)} /> : <span className="video-poster-fallback" aria-hidden="true">GOLDEN HOME</span>}
+            {poster && !posterFailed ? <img className="video-poster-image" src={poster} alt={`غلاف فيديو ${title}`} loading="eager" fetchPriority="high" decoding="async" onError={() => setPosterFailure({ src: poster, failed: true })} /> : <span className="video-poster-fallback" aria-hidden="true">GOLDEN HOME</span>}
             <span className="video-play-icon" aria-hidden="true">▶</span>
             <span className="video-load-label">مشاهدة الفيديو</span>
           </button>}
