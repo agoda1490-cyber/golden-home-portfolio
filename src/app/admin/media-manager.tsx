@@ -133,8 +133,8 @@ export function MediaManager({projects}:{projects:Project[]}) {
    if(authError||!user)throw new Error("انتهت جلسة الدخول.");
    const videoUrl=supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
    const poster=await extractVideoPoster(videoUrl);
-   const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.jpg`;
-   const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+   const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.webp`;
+   const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
    if(uploadError)throw new Error("تعذر حفظ صورة الغلاف: "+uploadError.message);
    uploaded=posterPath;
    const nextOrder=current.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
