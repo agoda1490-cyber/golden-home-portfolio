@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { VideoFrameImage, VideoWithFramePoster } from "@/components/video-frame-poster";
 
 export const revalidate=0;
 const categories={interior:"التشطيبات الداخلية",exterior:"الواجهات المعمارية",landscape:"اللاندسكيب"} as const;
@@ -28,11 +29,11 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
   <section className="project-detail container">
    <Link className="text-link" href={`/portfolio/${category}`}>← العودة إلى {categories[category]}</Link>
    <div className="project-detail-heading"><div className="section-kicker">GOLDEN HOME / PROJECT FILE</div><h1>{project.title}</h1><p>{project.description||"تفاصيل تنفيذ المشروع من Golden Home."}</p></div>
-   {cover?<div className="project-detail-cover"><img src={cover} alt={`مشروع ${project.title}`}/><span>GOLDEN HOME · {categories[category]}</span></div>:null}
+   {cover?<div className="project-detail-cover">{videos[0]?.url?<VideoFrameImage videoSrc={videos[0].url} fallbackSrc={cover} alt={`مشروع ${project.title}`}/>:<img src={cover} alt={`مشروع ${project.title}`}/>}<span>GOLDEN HOME · {categories[category]}</span></div>:null}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT GALLERY</div><h2>صور المشروع</h2></div><span>{allImages.length} صورة</span></div>
    {allImages.length?<div className="project-detail-image-grid">{allImages.map((item,index)=><figure key={item.id}><img src={item.url} alt={item.alt} loading={index<4?"eager":"lazy"}/><figcaption>{item.title}</figcaption></figure>)}</div>:<p className="project-detail-empty">لم تتم إضافة صور لهذا المشروع بعد.</p>}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT FILMS</div><h2>فيديوهات المشروع</h2></div><span>{allVideos.length} فيديو</span></div>
-   {allVideos.length?<div className="project-detail-video-grid">{allVideos.map(video=><article key={video.id}><video src={video.url} poster={video.poster} controls playsInline preload="metadata"/><h3>{video.title}</h3></article>)}</div>:<p className="project-detail-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد.</p>}
+   {allVideos.length?<div className="project-detail-video-grid">{allVideos.map(video=><article key={video.id}><VideoWithFramePoster src={video.url} poster={video.poster} title={video.title}/><h3>{video.title}</h3></article>)}</div>:<p className="project-detail-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد.</p>}
   </section>
   <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">لنبدأ معًا</div><h2>هل لديك مشروع<br/><em>مشابه؟</em></h2><p>يسعدنا مساعدتك في تحويل فكرتك إلى واقع.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span className="cta-arrow">→</span></Link></div></section>
   <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={`tel:${company.phone}`}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
