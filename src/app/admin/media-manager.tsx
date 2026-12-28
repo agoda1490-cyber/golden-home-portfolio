@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
 
-type Project = { id:string; title:string };
+type Project = { id:string; title:string; video_path?:string|null };
 type Asset = { id:string; project_id:string; storage_path:string; media_type:string; title:string; alt_text:string; sort_order:number; created_at:string };
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
@@ -71,6 +71,26 @@ export function MediaManager({projects}:{projects:Project[]}) {
    setMessage(e instanceof Error?e.message:"حدث خطأ أثناء الرفع.");
   }finally{setBusy(false);}
  }
+ async function generateLegacyPoster(){
+  if(!selected?.video_path||busy)return;
+  setBusy(true);setMessage("جارٍ تجهيز صورة ثابتة من الفيديو الأصلي...");
+  let uploaded:string|undefined;
+  try{
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user)throw new Error("انتهت جلسة الدخول.");
+   const videoUrl=supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
+   const poster=await extractVideoPoster(videoUrl);
+   const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.jpg`;
+   const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/jpeg",upsert:false});
+   if(uploadError)throw new Error("تعذر حفظ صورة الغلاف: "+uploadError.message);
+   uploaded=posterPath;
+   const nextOrder=current.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
+   const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${selected.title}`,alt_text:`صورة من فيديو ${selected.title}`,sort_order:nextOrder});
+   if(insertError)throw new Error("تم رفع الصورة لكن تعذر ربطها بالمشروع: "+insertError.message);
+   setMessage("تم استخراج صورة حقيقية من الفيديو وحفظها كغلاف ثابت. ستظهر مباشرة في كل زيارة.");await refresh();
+  }catch(e){if(uploaded)await supabase.storage.from("project-media").remove([uploaded]);setMessage(e instanceof Error?e.message:"تعذر إنشاء صورة الغلاف.");}
+  finally{setBusy(false);}
+ }
  async function remove(asset:Asset){
   if(busy)return;
   setBusy(true);setMessage("");
@@ -86,7 +106,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
  return <section className="media-manager folder-admin">
   <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
   <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
+  {selected?<>{selected.video_path&&!current.some(a=>a.media_type==="poster")?<div className="legacy-poster-action"><p>هذا المشروع يحتوي على فيديو قديم لم تُحفظ له صورة غلاف ثابتة بعد.</p><button className="button" type="button" disabled={busy} onClick={generateLegacyPoster}>استخراج وحفظ صورة من الفيديو الحالي</button></div>:null}<label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
