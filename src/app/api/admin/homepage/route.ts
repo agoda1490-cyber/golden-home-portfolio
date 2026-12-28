@@ -20,8 +20,9 @@ export async function POST(request: Request) {
  for(const key of imageKeys){const value=raw[key];if(typeof value!=="string"||value.length>300)return NextResponse.json({error:"مسار صورة غير صالح."},{status:400});if(value&&!value.startsWith(user.id+"/"))return NextResponse.json({error:"مسار الصورة لا يخص حسابك."},{status:403});content[key]=value;}
  for(const key of boolKeys){if(typeof raw[key]!=="boolean")return NextResponse.json({error:"إعداد ظهور قسم غير صالح."},{status:400});content[key]=raw[key] as boolean;}
  const {data:previous}=await supabase.from("site_settings").select("page_content").eq("id",1).maybeSingle();
- const {error}=await supabase.from("site_settings").update({page_content:content}).eq("id",1);
+ const {data:updated,error}=await supabase.from("site_settings").update({page_content:content}).eq("id",1).select("id").maybeSingle();
  if(error){console.error("Homepage content save failed",error);return NextResponse.json({error:"تعذر حفظ المحتوى في قاعدة البيانات."},{status:500});}
+ if(!updated){console.error("Homepage content save matched no row; check site_settings RLS and id=1.");return NextResponse.json({error:"لم يتم تحديث إعدادات الموقع. تحقق من صلاحيات الجدول ووجود سجل الإعدادات."},{status:500});}
  const previousContent=previous?.page_content && typeof previous.page_content==="object" ? previous.page_content as Record<string,unknown> : {};
  const newPaths=new Set(imageKeys.map(key=>String(content[key]??"")).filter(Boolean));
  const oldPaths=imageKeys.map(key=>previousContent[key]).filter((path):path is string=>typeof path==="string"&&path.startsWith(user.id+"/")&&!newPaths.has(path));
