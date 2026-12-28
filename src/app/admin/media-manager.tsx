@@ -26,7 +26,17 @@ export function MediaManager({projects}:{projects:Project[]}) {
   const {data,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order,created_at").eq("project_id",projectId).order("sort_order",{ascending:true});
   if(error){setMessage("تعذر تحميل ملفات المشروع.");return;} setAssets(data??[]);
  }
- useEffect(()=>{void refresh();},[projectId]);
+ useEffect(()=>{
+  if(!projectId)return;
+  let cancelled=false;
+  void (async()=>{
+   const {data,error}=await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order,created_at").eq("project_id",projectId).order("sort_order",{ascending:true});
+   if(cancelled)return;
+   if(error){setMessage("تعذر تحميل ملفات المشروع.");return;}
+   setAssets(data??[]);
+  })();
+  return ()=>{cancelled=true;};
+ },[projectId,supabase]);
  // Automatically backfill missing posters for legacy videos when the admin media manager loads.
  useEffect(()=>{
   if(migrationStarted.current)return;
