@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type FrameProps = {
   videoSrc: string;
@@ -9,104 +9,121 @@ type FrameProps = {
   className?: string;
 };
 
-function useVideoFrame(videoSrc: string) {
-  const [frame, setFrame] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!videoSrc) return;
-    let cancelled = false;
-    let candidateIndex = 0;
-    const source = document.createElement("video");
-    source.crossOrigin = "anonymous";
-    source.muted = true;
-    source.playsInline = true;
-    source.preload = "auto";
-    source.src = videoSrc;
-
-    const seekCandidates = () => {
-      const duration = source.duration;
-      if (!Number.isFinite(duration) || duration <= 0) return;
-      const candidates = [0.12, 0.25, 0.4, 0.6].map((ratio) =>
-        Math.min(Math.max(0.35, duration * ratio), Math.max(0.1, duration - 0.1))
-      );
-      const seekNext = () => {
-        if (cancelled || candidateIndex >= candidates.length) return;
-        const target = candidates[candidateIndex++];
-        try {
-          source.currentTime = target;
-        } catch {
-          seekNext();
-        }
-      };
-      source.addEventListener("seeked", () => {
-        if (cancelled || !source.videoWidth || !source.videoHeight) {
-          seekNext();
-          return;
-        }
-        try {
-          const canvas = document.createElement("canvas");
-          canvas.width = source.videoWidth;
-          canvas.height = source.videoHeight;
-          const context = canvas.getContext("2d", { willReadFrequently: true });
-          if (!context) {
-            seekNext();
-            return;
-          }
-          context.drawImage(source, 0, 0, canvas.width, canvas.height);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          let brightness = 0;
-          const sampleCount = Math.min(120, Math.floor(pixels.length / 16));
-          for (let i = 0; i < sampleCount; i++) {
-            const offset = i * 16;
-            brightness += (pixels[offset] + pixels[offset + 1] + pixels[offset + 2]) / 3;
-          }
-          const averageBrightness = brightness / Math.max(1, sampleCount);
-          if (averageBrightness < 9) {
-            seekNext();
-            return;
-          }
-          const image = canvas.toDataURL("image/jpeg", 0.9);
-          if (!cancelled) setFrame(image);
-        } catch {
-          // If canvas access is blocked, keep the visual fallback instead.
-        }
-      });
-      seekNext();
-    };
-
-    source.addEventListener("loadedmetadata", seekCandidates, { once: true });
-    source.load();
-
-    return () => {
-      cancelled = true;
-      source.pause();
-      source.removeAttribute("src");
-      source.load();
-    };
-  }, [videoSrc]);
-
-  return frame;
-}
-
-export function VideoFrameImage({ videoSrc, fallbackSrc, alt, className }: FrameProps) {
-  const frame = useVideoFrame(videoSrc);
-  const src = frame || fallbackSrc;
-  if (!src) return <div className={`video-frame-placeholder ${className || ""}`} role="img" aria-label={alt}><span>GOLDEN HOME</span><small>PROJECT FILM</small></div>;
-  return <img src={src} alt={alt} className={className} />;
-}
-
 type VideoProps = {
   src: string;
   poster?: string;
   title: string;
 };
 
+// Share one extraction between the project cover and its video player.
+const frameCache = new Map<string, Promise<string | null>>();
+
+function extractFrame(videoSrc: string): Promise<string | null> {
+  const cached = frameCache.get(videoSrc);
+  if (cached) return cached;
+
+  const task = new Promise<string | null>((resolve) => {
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      resolve(value);
+    };
+
+    video.crossOrigin = "anonymous";
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.addEventListener("error", () => finish(null), { once: true });
+    video.addEventListener("loadedmetadata", () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) {
+        finish(null);
+        return;
+      }
+      // A single early seek avoids downloading/decoding the whole video.
+      const target = Math.min(0.8, Math.max(0.15, video.duration * 0.08));
+      try {
+        video.currentTime = target;
+      } catch {
+        finish(null);
+      }
+    }, { once: true });
+    video.addEventListener("seeked", () => {
+      try {
+        if (!video.videoWidth || !video.videoHeight) {
+          finish(null);
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          finish(null);
+          return;
+        }
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let brightness = 0;
+        const count = Math.min(96, Math.floor(pixels.length / 16));
+        for (let i = 0; i < count; i++) {
+          const offset = i * 16;
+          brightness += (pixels[offset] + pixels[offset + 1] + pixels[offset + 2]) / 3;
+        }
+        if (brightness / Math.max(1, count) < 9) {
+          finish(null);
+          return;
+        }
+        finish(canvas.toDataURL("image/jpeg", 0.86));
+      } catch {
+        finish(null);
+      }
+    }, { once: true });
+
+    video.src = videoSrc;
+    video.load();
+  });
+
+  frameCache.set(videoSrc, task);
+  return task;
+}
+
+function useVideoFrame(videoSrc: string) {
+  const [frame, setFrame] = useState<string | null>(() => null);
+  useEffect(() => {
+    let active = true;
+    extractFrame(videoSrc).then((value) => {
+      if (active) setFrame(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [videoSrc]);
+  return frame;
+}
+
+export function VideoFrameImage({ videoSrc, fallbackSrc, alt, className }: FrameProps) {
+  const frame = useVideoFrame(videoSrc);
+  const src = frame || fallbackSrc;
+  if (!src) {
+    return (
+      <div className={`video-frame-placeholder ${className || ""}`} role="img" aria-label={alt}>
+        <span>GOLDEN HOME</span>
+        <small>PROJECT FILM</small>
+      </div>
+    );
+  }
+  return <img src={src} alt={alt} className={className} />;
+}
+
 export function VideoWithFramePoster({ src, poster, title }: VideoProps) {
   const frame = useVideoFrame(src);
-  const videoRef = useRef<HTMLVideoElement>(null);
   return (
     <video
-      ref={videoRef}
       src={src}
       poster={frame || poster}
       controls
