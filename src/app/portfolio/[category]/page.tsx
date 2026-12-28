@@ -32,7 +32,7 @@ export default async function PortfolioCategoryPage({ params }: { params: Promis
     <header className="topbar container">
       <Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link>
       <nav className="nav-links" aria-label="التنقل"><Link href="/#services">خدماتنا</Link><Link href="/#designs">أفكار التصميم</Link><Link href="/#about">عن الشركة</Link></nav>
-      <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span>↗</span></Link>
+      <Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span className="cta-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></Link>
     </header>
     <section className="projects-section container">
       <div className="section-kicker">GOLDEN HOME / PORTFOLIO</div>
@@ -52,11 +52,11 @@ export default async function PortfolioCategoryPage({ params }: { params: Promis
             const metadata = mediaAssets.find(asset => asset.storage_path === path);
             return { src, alt: metadata?.alt_text || project.title + " - صورة " + (photoIndex + 1) };
           });
-          return <article className="project-card" key={project.id}><ProjectMedia title={project.title} images={mediaImages} videoUrl={videoUrl} poster={thumbnailUrl || imageUrl}/><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark">↗</span></div></article>;
+          return <article className="project-card" key={project.id}><ProjectMedia title={project.title} images={mediaImages} videoUrl={videoUrl} poster={thumbnailUrl || imageUrl}/><div className="project-meta"><div><span className="project-number">PROJECT / {String(index + 1).padStart(2,"0")}</span><h3>{project.title}</h3><p>{project.description}</p></div><span className="project-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></div></article>;
         })}</div> : <div className="empty-projects"><span>G</span><p>لا توجد أعمال مضافة في هذا القسم حتى الآن.</p><small>يمكنك إضافة الصور والفيديوهات من لوحة إدارة الموقع.</small></div>}
       </div>
     </section>
-    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span>↗</span></Link></div></section>
+    <section className="contact-band"><div className="container contact-inner"><div className="section-kicker">لنبدأ معًا</div><h2>مشروعك القادم يبدأ<br/><em>بخطوة واحدة.</em></h2><p>تواصل معنا لمناقشة فكرتك والحصول على استشارة أولية.</p><Link className="button button-light" href={company.whatsapp_url} target="_blank">تواصل عبر واتساب <span className="cta-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span></Link></div></section>
     <footer className="footer container"><Link className="brand footer-brand" href="/"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><span>{company.service_areas}</span><span><Link href={"tel:" + company.phone}>{company.phone}</Link></span><Link className="admin-link" href="/admin">إدارة الموقع</Link><small>© {new Date().getFullYear()} GOLDEN HOME. ALL RIGHTS RESERVED.</small></footer>
   </main>;
 }
