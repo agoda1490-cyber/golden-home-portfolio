@@ -79,3 +79,23 @@
 @media(max-width:600px){.media-manager{padding:13px}.media-edit-tools{align-items:stretch}.media-edit-tools label{flex:1}.media-manager-actions{align-items:stretch}.media-manager-actions .button{width:100%}}
 
 .video-poster-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.88}.video-poster-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#d7c29b;font:600 14px 'DM Sans',sans-serif;letter-spacing:3px;background:linear-gradient(135deg,#263746,#101820)}
+
+/* Editable homepage media */
+.hero-custom-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:8}
+.design-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:8}
+.homepage-editor{display:grid;gap:18px;margin:26px 0;padding:22px;background:#142235;color:#f4f1eb;border:1px solid #526174;border-radius:12px}
+.homepage-editor-head p{color:#bdc6d0;font-size:13px;line-height:1.8}
+.homepage-visibility{display:flex;flex-wrap:wrap;gap:18px}
+.homepage-visibility label{display:flex;align-items:center;gap:8px;color:#e8edf1;font-size:13px}
+.homepage-visibility input{accent-color:#c5a36a}
+.homepage-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.homepage-fields label{display:grid;gap:7px;font-size:13px;color:#e8edf1}
+.homepage-fields input,.homepage-fields textarea{width:100%;padding:11px;border:1px solid #68778a;background:#0d1826;color:white;border-radius:6px;font:inherit}
+.homepage-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.homepage-images article{display:grid;align-content:start;gap:10px;padding:12px;border:1px solid #526174;border-radius:8px;min-width:0}
+.homepage-images img{width:100%;height:170px;object-fit:cover;border-radius:5px;background:#253447}
+.homepage-no-image{display:grid;place-items:center;min-height:100px;padding:12px;text-align:center;color:#b8c2cd;background:#26364a;border-radius:5px;font-size:12px}
+.homepage-images .button{cursor:pointer;text-align:center}
+.button-secondary{background:#33465b;color:#fff;border:1px solid #718095}
+.button-danger{background:#813d42;color:#fff;border:0}
+@media(max-width:600px){.homepage-fields,.homepage-images{grid-template-columns:1fr}.homepage-editor{padding:14px}}
