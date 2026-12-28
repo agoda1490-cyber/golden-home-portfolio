@@ -91,7 +91,7 @@ function useVideoFrame(videoSrc: string) {
 export function VideoFrameImage({ videoSrc, fallbackSrc, alt, className }: FrameProps) {
   const frame = useVideoFrame(videoSrc);
   const src = frame || fallbackSrc;
-  if (!src) return null;
+  if (!src) return <div className={`video-frame-placeholder ${className || ""}`} role="img" aria-label={alt}><span>GOLDEN HOME</span><small>PROJECT FILM</small></div>;
   return <img src={src} alt={alt} className={className} />;
 }
 
