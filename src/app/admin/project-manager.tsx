@@ -103,7 +103,7 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
         setMessage("جارٍ تجهيز غلاف الفيديو...");
         const poster = await extractVideoPoster(video);
         thumbnailPath = `${user.id}/${crypto.randomUUID()}.jpg`;
-        const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/jpeg",upsert:false});
+        const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
         if (posterError) throw new Error(`تعذر رفع غلاف الفيديو: ${posterError.message}`);
         uploaded.push(thumbnailPath);
         videoPath = `${user.id}/${crypto.randomUUID()}.${videoTypes[video.type]}`;
