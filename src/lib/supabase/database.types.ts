@@ -22,8 +22,8 @@ export type Database = {
         Relationships: [];
       };
       site_settings: {
-        Row: { id: number; company_name: string; about: string; service_areas: string; phone: string; whatsapp_url: string; updated_at: string };
-        Insert: { id?: number; company_name?: string; about?: string; service_areas?: string; phone?: string; whatsapp_url?: string; updated_at?: string };
+        Row: { id: number; company_name: string; about: string; service_areas: string; phone: string; whatsapp_url: string; page_content: Json; updated_at: string };
+        Insert: { id?: number; company_name?: string; about?: string; service_areas?: string; phone?: string; whatsapp_url?: string; page_content?: Json; updated_at?: string };
         Update: { company_name?: string; about?: string; service_areas?: string; phone?: string; whatsapp_url?: string; updated_at?: string };
         Relationships: [];
       };
