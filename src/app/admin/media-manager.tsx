@@ -11,7 +11,7 @@ const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","
 const MAX_IMAGE=20*1024*1024, MAX_VIDEO=50*1024*1024;
 
 export function MediaManager({projects}:{projects:Project[]}) {
- const supabase=createClient();
+ const supabase=useMemo(()=>createClient(),[]);
  const [projectId,setProjectId]=useState(projects[0]?.id??"");
  const [assets,setAssets]=useState<Asset[]>([]);
  const [files,setFiles]=useState<File[]>([]);
