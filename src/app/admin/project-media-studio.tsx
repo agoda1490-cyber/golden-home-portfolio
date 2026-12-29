@@ -107,7 +107,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
         if (VIDEO.has(mime)) {
           try {
             const poster = await extractVideoPoster(entry.file);
-            posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + ".webp";
+            posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg");
             const { error } = await supabase.storage.from("project-media").upload(posterPath, poster, { contentType: poster.type, cacheControl: "31536000", upsert: false });
             if (error) throw error;
           } catch (error) { console.warn("Poster extraction failed", error); }
@@ -145,6 +145,10 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     setStatus("Saving...");
     const { error } = await supabase.rpc("set_project_media_cover", { p_asset_id: item.id });
     if (error) { setStatus("تعذر تحديث الغلاف."); return; }
+    const projectUpdate = item.media_type === "image"
+      ? await supabase.from("projects").update({ image_path: item.storage_path }).eq("id", projectId)
+      : await supabase.from("projects").update({ video_path: item.storage_path, thumbnail_path: item.poster_path }).eq("id", projectId);
+    if (projectUpdate.error) { setStatus("تم تحديد الغلاف في المكتبة لكن تعذر تحديث غلاف المشروع."); return; }
     setItems(old => old.map(x => ({ ...x, is_cover: x.id === item.id }))); setStatus("Saved");
   }
 
@@ -189,7 +193,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       newPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "." + ext;
       if (item.media_type === "video") {
         await tusUpload(file, newPath, session.session.access_token, () => undefined, new AbortController().signal);
-        try { const poster = await extractVideoPoster(file); posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + ".webp"; const { error } = await supabase.storage.from("project-media").upload(posterPath, poster, { contentType: poster.type, cacheControl: "31536000" }); if (error) throw error; } catch (e) { console.warn("poster unavailable", e); }
+        try { const poster = await extractVideoPoster(file); posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg"); const { error } = await supabase.storage.from("project-media").upload(posterPath, poster, { contentType: poster.type, cacheControl: "31536000" }); if (error) throw error; } catch (e) { console.warn("poster unavailable", e); }
       } else {
         const { error } = await supabase.storage.from("project-media").upload(newPath, body, { contentType: mime, cacheControl: "31536000" }); if (error) throw error;
       }
