@@ -28,7 +28,7 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
   useEffect(()=>{ let alive=true; const supabase=createClient(); const refresh=async()=>{ const [{data:active,error:activeError},{data:total,error:totalError}]=await Promise.all([supabase.rpc("gh_active_visitors"),supabase.rpc("gh_total_visitors")]); if(alive&&!activeError) setActiveVisitors(active??0); if(alive&&!totalError) setTotalVisitors(total??0); }; void refresh(); const timer=window.setInterval(()=>void refresh(),30000); return ()=>{alive=false;window.clearInterval(timer);}; },[]);
   const published=projects.filter(p=>p.published).length;
   const drafts=projects.length-published;
-  const mediaProjects=projects.map(p=>({id:p.id,title:p.title,video_path:p.video_path}));
+  const mediaProjects=projects.map(p=>({id:p.id,title:p.title,category:p.category,video_path:p.video_path}));
   const current=sections.find(s=>s.id===active) ?? sections[0];
 
   function navigate(id:(typeof sections)[number]["id"]) { setActive(id); setMenuOpen(false); }
