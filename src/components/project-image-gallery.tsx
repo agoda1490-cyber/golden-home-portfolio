@@ -9,6 +9,18 @@ type GalleryImage = {
   alt: string;
 };
 
+const controlStyle: React.CSSProperties = {
+  position: "absolute",
+  zIndex: 2,
+  display: "grid",
+  placeItems: "center",
+  border: "1px solid #ffffff55",
+  borderRadius: 8,
+  background: "#18232ddd",
+  color: "#fff",
+  cursor: "pointer",
+};
+
 export function ProjectImageGallery({ images }: { images: GalleryImage[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const close = useCallback(() => setActiveIndex(null), []);
@@ -40,55 +52,55 @@ export function ProjectImageGallery({ images }: { images: GalleryImage[] }) {
   }, [activeIndex, close, showNext, showPrevious]);
 
   if (!images.length) return null;
-
   const activeImage = activeIndex === null ? null : images[activeIndex];
 
   return (
     <>
       <div className="project-detail-image-grid">
         {images.map((image, index) => (
-          <figure className="project-detail-image-card" key={image.id}>
+          <figure key={image.id} style={{ margin: 0, minWidth: 0, padding: 7, background: "#fff", border: "1px solid #e2ddd4" }}>
             <button
-              className="project-detail-image-button"
               type="button"
               onClick={() => setActiveIndex(index)}
               aria-label={`عرض الصورة بالحجم الكامل: ${image.alt || image.title}`}
+              style={{ display: "block", position: "relative", width: "100%", padding: 0, border: 0, background: "#e8e3da", cursor: "zoom-in" }}
             >
               <img
                 src={image.url}
                 alt={image.alt}
                 loading={index < 4 ? "eager" : "lazy"}
                 decoding="async"
+                style={{ display: "block", width: "100%", height: "auto", maxHeight: 480, objectFit: "contain" }}
               />
-              <span className="project-detail-image-zoom" aria-hidden="true">تكبير الصورة</span>
+              <span style={{ display: "block", padding: "8px 4px", color: "#a18757", fontSize: 11, textAlign: "center" }}>اضغط لعرض الصورة كاملة</span>
             </button>
-            <figcaption>{image.title}</figcaption>
+            <figcaption style={{ padding: "9px 7px 5px", color: "#727b81", fontSize: 11 }}>{image.title}</figcaption>
           </figure>
         ))}
       </div>
 
       {activeImage && activeIndex !== null && (
         <div
-          className="project-image-viewer"
           role="dialog"
           aria-modal="true"
           aria-label="عرض صور المشروع"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) close();
           }}
+          style={{ position: "fixed", inset: 0, zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: "64px 72px 78px", background: "rgba(5, 10, 16, .96)", backdropFilter: "blur(8px)" }}
         >
-          <button className="project-image-viewer-close" type="button" onClick={close} aria-label="إغلاق">×</button>
+          <button type="button" onClick={close} aria-label="إغلاق" style={{ ...controlStyle, top: 16, right: 16, width: 46, height: 46, borderRadius: "50%", fontSize: 28 }}>×</button>
           {images.length > 1 && (
             <>
-              <button className="project-image-viewer-arrow project-image-viewer-prev" type="button" onClick={showPrevious} aria-label="الصورة السابقة">‹</button>
-              <button className="project-image-viewer-arrow project-image-viewer-next" type="button" onClick={showNext} aria-label="الصورة التالية">›</button>
+              <button type="button" onClick={showPrevious} aria-label="الصورة السابقة" style={{ ...controlStyle, right: 14, top: "50%", width: 46, height: 54, fontSize: 34 }}>›</button>
+              <button type="button" onClick={showNext} aria-label="الصورة التالية" style={{ ...controlStyle, left: 14, top: "50%", width: 46, height: 54, fontSize: 34 }}>‹</button>
             </>
           )}
-          <div className="project-image-viewer-content">
-            <img src={activeImage.url} alt={activeImage.alt} />
-            <div className="project-image-viewer-caption">
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", gap: 14 }}>
+            <img src={activeImage.url} alt={activeImage.alt} style={{ display: "block", maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", objectFit: "contain" }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 18, color: "#f1eee8", fontSize: 12, textAlign: "center" }}>
               <span>{activeImage.title}</span>
-              <small>{activeIndex + 1} / {images.length}</small>
+              <small style={{ color: "#d7bd82" }}>{activeIndex + 1} / {images.length}</small>
             </div>
           </div>
         </div>
