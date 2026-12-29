@@ -15,8 +15,8 @@ type Props = { settings:Settings|null; projects:Project[]; saveSettings:(data:Fo
 
 const sections = [
   {id:"overview",label:"الرئيسية",icon:"⌂"},
-  {id:"projects",label:"المشروعات",icon:"▦"},
-  {id:"media",label:"الصور والفيديوهات",icon:"▧"},
+  {id:"media",label:"استوديو الصور والفيديوهات",icon:"▧"},
+  {id:"projects",label:"بيانات المشروعات",icon:"▦"},
   {id:"content",label:"محتوى الموقع",icon:"✎"},
   {id:"company",label:"بيانات الشركة",icon:"◇"}
 ] as const;
@@ -91,8 +91,8 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
         </div>
         <div className="gh-section-heading"><div><h3>إدارة سريعة</h3><p>انتقل مباشرة إلى القسم الذي تريد تعديله.</p></div></div>
         <div className="gh-quick-grid">
-          <button type="button" onClick={()=>navigate("projects")}><span>▦</span><strong>إدارة المشروعات</strong><small>إضافة وتعديل ونشر المشروعات</small><b>فتح القسم ←</b></button>
-          <button type="button" onClick={()=>navigate("media")}><span>▧</span><strong>الصور والفيديوهات</strong><small>رفع وتنظيم ملفات كل مشروع</small><b>فتح القسم ←</b></button>
+          <button type="button" className="gh-quick-primary" onClick={()=>navigate("media")}><span>▧</span><strong>استوديو الصور والفيديوهات</strong><small>المساحة الأساسية لإدارة كل صور وفيديوهات المشروعات وترتيبها وأغلفتها</small><b>فتح الاستوديو ←</b></button>
+          <button type="button" onClick={()=>navigate("projects")}><span>▦</span><strong>بيانات المشروعات</strong><small>إضافة مشروع وتحديث صورته الرئيسية فقط</small><b>فتح القسم ←</b></button>
           <button type="button" onClick={()=>navigate("content")}><span>✎</span><strong>محتوى الموقع</strong><small>تعديل العناوين والنصوص والصور</small><b>فتح القسم ←</b></button>
           <button type="button" onClick={()=>navigate("company")}><span>◇</span><strong>بيانات الشركة</strong><small>تحديث التواصل ومعلومات النشاط</small><b>فتح القسم ←</b></button>
         </div>
@@ -100,9 +100,9 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
         <div className="gh-recent-list">{projects.slice(0,5).map(project=><div className="gh-recent-row" key={project.id}><span className="gh-project-symbol">GH</span><div><strong>{project.title}</strong><small>{project.category==="interior"?"التشطيبات الداخلية":project.category==="exterior"?"الواجهات الخارجية":project.category==="landscape"?"اللاندسكيب":"مشروع"}</small></div><span className={project.published?"gh-pill published":"gh-pill"}>{project.published?"منشور":"مسودة"}</span></div>)}{projects.length===0?<p className="gh-empty">لا توجد مشروعات حتى الآن. يمكنك إضافة أول مشروع من قسم المشروعات.</p>:null}</div>
       </div>:null}
 
-      {active==="projects"?<div className="gh-page"><div className="gh-page-intro"><h2>إدارة المشروعات</h2><p>أضف مشروعًا جديدًا أو اختر مشروعًا موجودًا لتعديل بياناته وحالة نشره.</p></div><section className="gh-panel"><div className="gh-panel-title"><div><h3>إضافة مشروع جديد</h3><p>أنشئ مجلدًا مستقلًا لكل مشروع.</p></div><span>01</span></div><ProjectForm/></section><section className="gh-panel"><div className="gh-panel-title"><div><h3>تعديل المشروعات الحالية</h3><p>تعديل التفاصيل والصور الرئيسية وحالة النشر.</p></div><span>{projects.length.toString().padStart(2,"0")}</span></div><ProjectManager projects={projects}/></section><section className="gh-panel"><div className="gh-panel-title"><div><h3>إدارة فيديوهات المشروعات</h3><p>اختر أي مشروع لإضافة عدة فيديوهات، أو استبدال فيديو محدد أو حذفه دون التأثير على بقية فيديوهات المشروع.</p></div><span>▶</span></div><ProjectMediaStudio projects={mediaProjects}/></section></div>:null}
+      {active==="projects"?<div className="gh-page"><div className="gh-page-intro"><h2>بيانات المشروعات</h2><p>أضف مشروعًا جديدًا، أو حدّث الصورة الرئيسية فقط. إدارة بقية الوسائط تتم من الاستوديو الجديد.</p></div><section className="gh-panel"><div className="gh-panel-title"><div><h3>إضافة مشروع جديد</h3><p>أنشئ مجلدًا مستقلًا لكل مشروع.</p></div><span>01</span></div><ProjectForm/></section><section className="gh-panel"><div className="gh-panel-title"><div><h3>الصورة الرئيسية للمشروع</h3><p>استبدال الصورة الرئيسية المعروضة للمشروع فقط.</p></div><span>{projects.length.toString().padStart(2,"0")}</span></div><ProjectManager projects={projects}/></section></div>:null}
 
-      {active==="media"?<div className="gh-page"><div className="gh-page-intro"><h2>مكتبة الصور والفيديوهات</h2><p>اختر المشروع ثم أضف الصور والفيديوهات أو احذف الملفات غير المطلوبة. يتم تجهيز غلاف ثابت لكل فيديو تلقائيًا.</p></div><ProjectMediaStudio projects={mediaProjects}/></div>:null}
+      {active==="media"?<div className="gh-page"><div className="gh-page-intro"><h2>استوديو الصور والفيديوهات</h2><p>المساحة الأساسية والوحيدة لإدارة وسائط المشروعات: رفع الصور والفيديوهات، الاستبدال، الحذف، الترتيب وتعيين الغلاف الرئيسي.</p></div><ProjectMediaStudio projects={mediaProjects}/></div>:null}
 
       {active==="content"?<div className="gh-page"><div className="gh-page-intro"><h2>محتوى صفحات الموقع</h2><p>تحكم في العناوين والوصف والأقسام والصور الظاهرة في الصفحة الرئيسية.</p></div><HomepageEditor initialContent={(settings?.page_content??{}) as Record<string,string|boolean>}/></div>:null}
 
