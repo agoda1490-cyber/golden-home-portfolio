@@ -46,8 +46,9 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       if (authError || !user) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
       const videoUrl = supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
       const poster = await extractVideoPoster(videoUrl);
-      newPath = `${user.id}/${crypto.randomUUID()}.webp`;
-      const { error: uploadError } = await supabase.storage.from("project-media").upload(newPath, poster, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+      const posterExtension = poster.type === "image/webp" ? "webp" : "jpg";
+      newPath = `${user.id}/${crypto.randomUUID()}.${posterExtension}`;
+      const { error: uploadError } = await supabase.storage.from("project-media").upload(newPath, poster, { contentType: poster.type, cacheControl: "31536000", upsert: false });
       if (uploadError) throw new Error(`تعذر رفع غلاف الفيديو: ${uploadError.message}`);
       setMessage("تم استخراج الصورة، جارٍ ربطها بالمشروع...");
       const response = await fetch("/api/admin/projects", {
@@ -102,9 +103,10 @@ export function ProjectManager({ projects }: { projects: Project[] }) {
       if (video) {
         setMessage("جارٍ تجهيز غلاف الفيديو...");
         const poster = await extractVideoPoster(video);
-        // Keep the file extension aligned with the actual WebP bytes.
-        thumbnailPath = `${user.id}/${crypto.randomUUID()}.webp`;
-        const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+        // Keep the file extension and Storage MIME type aligned with the encoded bytes.
+        const posterExtension = poster.type === "image/webp" ? "webp" : "jpg";
+        thumbnailPath = `${user.id}/${crypto.randomUUID()}.${posterExtension}`;
+        const {error:posterError} = await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
         if (posterError) throw new Error(`تعذر رفع غلاف الفيديو: ${posterError.message}`);
         uploaded.push(thumbnailPath);
         videoPath = `${user.id}/${crypto.randomUUID()}.${videoTypes[video.type]}`;
