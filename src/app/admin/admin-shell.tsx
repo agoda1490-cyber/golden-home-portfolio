@@ -25,7 +25,36 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
   const [menuOpen,setMenuOpen]=useState(false);
   const [activeVisitors,setActiveVisitors]=useState<number|null>(null);
   const [totalVisitors,setTotalVisitors]=useState<number|null>(null);
-  useEffect(()=>{ let alive=true; const supabase=createClient(); const refreshTotal=async()=>{const {data,error}=await supabase.rpc("gh_total_visitors");if(alive&&!error)setTotalVisitors(data??0);}; void refreshTotal(); const channel=supabase.channel("gh-live-visitors").on("presence",{event:"sync"},()=>{if(!alive)return;const state=channel.presenceState();setActiveVisitors(Object.keys(state).length);}).subscribe(); return ()=>{alive=false;void supabase.removeChannel(channel);}; },[]);
+  useEffect(()=>{
+    let alive=true;
+    const key="gh_visitor_session";
+    let visitorId=window.localStorage.getItem(key);
+    if(!visitorId){
+      visitorId=window.crypto.randomUUID();
+      window.localStorage.setItem(key,visitorId);
+    }
+    const supabase=createClient();
+    const refreshTotal=async()=>{
+      const {data,error}=await supabase.rpc("gh_total_visitors");
+      if(alive&&!error)setTotalVisitors(data??0);
+    };
+    void refreshTotal();
+    const channel=supabase.channel("gh-live-visitors",{
+      config:{presence:{key:visitorId}},
+    }).on("presence",{event:"sync"},()=>{
+      if(!alive)return;
+      const state=channel.presenceState();
+      setActiveVisitors(Object.keys(state).length);
+    }).subscribe(async(status)=>{
+      if(status==="SUBSCRIBED"){
+        await channel.track({online_at:new Date().toISOString(),source:"admin"});
+      }
+    });
+    return ()=>{
+      alive=false;
+      void supabase.removeChannel(channel);
+    };
+  },[]);
   const published=projects.filter(p=>p.published).length;
   const drafts=projects.length-published;
   const mediaProjects=projects.map(p=>({id:p.id,title:p.title,category:p.category,video_path:p.video_path}));
