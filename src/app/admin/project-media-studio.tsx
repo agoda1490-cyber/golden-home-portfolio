@@ -7,7 +7,7 @@ import * as tus from "tus-js-client";
 
 type Project = { id: string; title: string; category: string | null };
 type Media = { id: string; project_id: string; storage_path: string; media_type: "image" | "video" | "poster"; title: string; alt_text: string; sort_order: number; is_cover: boolean; duration_seconds: number | null; mime_type: string | null; file_size: number | null; poster_path: string | null };
-type QueueItem = { id: string; file: File; progress: number; status: "queued" | "uploading" | "error" | "done"; error?: string };
+type QueueItem = { id: string; file: File; progress: number; status: "queued" | "uploading" | "error" | "done"; error?: string; localPosterUrl?: string; posterState?: "ready" | "local-preview" | "uploading" | "fallback" | "failed" };
 const IMAGE = new Set(["image/jpeg", "image/png", "image/webp"]);
 const VIDEO = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 const MAX_IMAGE = 20 * 1024 * 1024;
@@ -114,7 +114,12 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     const picked = Array.from(files);
     const accepted = picked.filter(f => (IMAGE.has(f.type) && f.size <= MAX_IMAGE) || (VIDEO.has(f.type) && f.size <= MAX_VIDEO));
     if (accepted.length !== picked.length) setStatus("بعض الملفات غير مدعومة أو تجاوزت الحد المسموح.");
-    setQueue(q => [...q, ...accepted.map(file => ({ id: crypto.randomUUID(), file, progress: 0, status: "queued" as const }))]);
+    const entries = accepted.map(file => ({ id: crypto.randomUUID(), file, progress: 0, status: "queued" as const, posterState: VIDEO.has(file.type) ? "fallback" as const : undefined }));
+    setQueue(q => [...q, ...entries]);
+    for (const entry of entries) if (VIDEO.has(entry.file.type)) void extractVideoPoster(entry.file).then(blob => {
+      const localPosterUrl = URL.createObjectURL(blob);
+      setQueue(q => q.map(x => x.id === entry.id ? { ...x, localPosterUrl, posterState: "local-preview" } : x));
+    }).catch(() => setQueue(q => q.map(x => x.id === entry.id ? { ...x, posterState: "fallback" } : x)));
   }
 
   async function uploadQueue() {
@@ -139,22 +144,30 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
           if (error) throw error;
         }
         stored = path;
-        let posterPath: string | null = null;
-        if (VIDEO.has(mime)) {
-          try {
-            const poster = await extractVideoPoster(entry.file);
-            posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg");
-            const { error } = await supabase.storage.from("project-media").upload(posterPath, poster, { contentType: poster.type, cacheControl: "31536000", upsert: false });
-            if (error) throw error;
-          } catch (error) { console.warn("Poster extraction failed", error); }
-        }
-        const { error: insertError } = await supabase.from("project_media_assets").insert({
-          project_id: projectId, owner_id: user.id, storage_path: stored, media_type: IMAGE.has(mime) ? "image" : "video",
+        const isVideo = VIDEO.has(mime);
+        const { data: inserted, error: insertError } = await supabase.from("project_media_assets").insert({
+          project_id: projectId, owner_id: user.id, storage_path: stored, media_type: isVideo ? "video" : "image",
           title: entry.file.name.replace(/\.[^.]+$/, "").slice(0, 120), alt_text: "", sort_order: next++,
-          mime_type: mime, file_size: body.size, width, height, poster_path: posterPath
-        });
-        if (insertError) { await supabase.storage.from("project-media").remove([stored, ...(posterPath ? [posterPath] : [])]); throw insertError; }
-        setQueue(q => q.map(x => x.id === entry.id ? { ...x, status: "done", progress: 100 } : x));
+          mime_type: mime, file_size: body.size, width, height, poster_path: null
+        }).select("id,project_id,storage_path,media_type,title,alt_text,sort_order,is_cover,duration_seconds,mime_type,file_size,poster_path").single();
+        if (insertError || !inserted) { await supabase.storage.from("project-media").remove([stored]); throw insertError ?? new Error("تعذر تسجيل الملف."); }
+        if (isVideo) {
+          setItems(old => [...old, inserted as Media]);
+          setQueue(q => q.map(x => x.id === entry.id ? { ...x, status: "done", progress: 100 } : x));
+          void (async () => {
+            try {
+              setQueue(q => q.map(x => x.id === entry.id ? { ...x, posterState: "uploading" } : x));
+              const poster = await extractVideoPoster(entry.file);
+              const finalPosterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg");
+              const { error: posterError } = await supabase.storage.from("project-media").upload(finalPosterPath, poster, { contentType: poster.type, cacheControl: "31536000", upsert: false });
+              if (posterError) throw posterError;
+              const { error: updateError } = await supabase.from("project_media_assets").update({ poster_path: finalPosterPath }).eq("id", inserted.id);
+              if (updateError) { await supabase.storage.from("project-media").remove([finalPosterPath]); throw updateError; }
+              setItems(old => old.map(item => item.id === inserted.id ? { ...item, poster_path: finalPosterPath } : item));
+              setQueue(q => q.map(x => x.id === entry.id ? { ...x, posterState: "ready" } : x));
+            } catch { setQueue(q => q.map(x => x.id === entry.id ? { ...x, posterState: x.localPosterUrl ? "local-preview" : "failed" } : x)); }
+          })();
+        } else setQueue(q => q.map(x => x.id === entry.id ? { ...x, status: "done", progress: 100 } : x));
       } catch (error) {
         setQueue(q => q.map(x => x.id === entry.id ? { ...x, status: "error", error: error instanceof Error ? error.message : "فشل الرفع" } : x));
       } finally { controllers.current.delete(entry.id); }
@@ -302,17 +315,17 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       <button type="button" onClick={() => setView(view === "grid" ? "list" : "grid")}>عرض {view === "grid" ? "قائمة" : "شبكي"}</button>
       <span className={status === "Saved" ? "pms-saved" : "pms-saving"}>{status}</span>
     </header>
-    {queue.length > 0 && <div className="pms-queue">{queue.map(q => <div key={q.id}><span>{q.file.name}</span><progress max="100" value={q.progress} /><small>{q.status === "error" ? q.error : q.status === "done" ? "تم" : q.status === "uploading" ? q.progress + "%" : "في الانتظار"}</small><button type="button" disabled={q.status !== "uploading"} onClick={() => controllers.current.get(q.id)?.abort()}>إلغاء</button></div>)}<button type="button" disabled={saving} onClick={() => void uploadQueue()}>بدء الرفع / إعادة المحاولة</button></div>}
+    {queue.length > 0 && <div className="pms-queue">{queue.map(q => <div key={q.id}><span>{q.file.name}</span><progress max="100" value={q.progress} /><small>{q.status === "error" ? q.error : q.status === "done" ? "تم الرفع" : q.status === "uploading" ? q.progress + "%" : "في الانتظار"}</small><button type="button" disabled={q.status !== "uploading"} onClick={() => controllers.current.get(q.id)?.abort()}>إلغاء</button></div>)}<button type="button" disabled={saving} onClick={() => void uploadQueue()}>بدء الرفع / إعادة المحاولة</button></div>}
     <nav className="pms-filters">{(["all","image","video"] as const).map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === "all" ? "الكل" : f === "image" ? "الصور" : "الفيديوهات"}</button>)}</nav>
     <div className={view === "grid" ? "pms-grid" : "pms-list"} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (dragId) { const target = (e.target as HTMLElement).closest<HTMLElement>("[data-media-id]")?.dataset.mediaId; if (target) void reorder(dragId, target); } }}>
       {visible.map(item => <article key={item.id} data-media-id={item.id} draggable onDragStart={() => setDragId(item.id)} onDragEnd={() => setDragId(null)} className="pms-card">
-        <button type="button" className="pms-preview" onClick={() => setPreview(item)}>{item.media_type === "image" ? <img src={url(item.storage_path)} alt={item.alt_text || item.title} loading="lazy" /> : item.poster_path ? <img src={url(item.poster_path)} alt={item.title + " poster"} loading="lazy" /> : <span>▶</span>}</button>
+        <button type="button" className="pms-preview" onClick={() => setPreview(item)}>{item.media_type === "image" ? <img src={url(item.storage_path)} alt={item.alt_text || item.title} loading="lazy" /> : <video src={url(item.storage_path)} preload="metadata" muted playsInline poster={item.poster_path ? url(item.poster_path) : undefined} />}</button>
         <div className="pms-card-info"><strong>{item.title || "بدون عنوان"}</strong>{item.is_cover && <b className="pms-cover-tag">الغلاف الرئيسي</b>}<small>{item.mime_type || item.media_type} {item.file_size ? "· " + (item.file_size / 1048576).toFixed(1) + " MB" : ""}</small></div>
         <div className="pms-actions"><button type="button" onClick={() => void makeCover(item)}>تعيين غلاف</button><button type="button" onClick={() => editMeta(item, "title")}>العنوان</button><button type="button" onClick={() => editMeta(item, "alt_text")}>Alt</button><label>استبدال<input type="file" accept={item.media_type === "image" ? "image/*" : "video/*"} onChange={e => { const file = e.target.files?.[0]; if (file) void replace(item, file); e.currentTarget.value = ""; }} /></label><button type="button" onClick={() => void reorder(item.id, ordered[Math.max(0, ordered.findIndex(x => x.id === item.id) - 1)]?.id ?? item.id)} aria-label="تحريك لأعلى">↑</button><button type="button" onClick={() => void reorder(item.id, ordered[Math.min(ordered.length - 1, ordered.findIndex(x => x.id === item.id) + 1)]?.id ?? item.id)} aria-label="تحريك لأسفل">↓</button><button type="button" onClick={() => void remove(item)}>حذف</button></div>
       </article>)}
     </div>
     {visible.length === 0 && <div className="pms-empty">لا توجد وسائط في هذا القسم. ارفع الصور أو الفيديوهات للبدء.</div>}
     {undo && <div className="pms-undo" role="status">تم حذف {undo.item.title || "العنصر"} <button type="button" onClick={() => void undoDelete()}>تراجع</button></div>}
-    {preview && <div className="pms-modal" role="dialog" aria-modal="true" onClick={() => setPreview(null)}><button type="button" onClick={() => setPreview(null)}>إغلاق ×</button>{preview.media_type === "image" ? <img src={url(preview.storage_path)} alt={preview.alt_text || preview.title} /> : <video src={url(preview.storage_path)} poster={preview.poster_path ? url(preview.poster_path) : undefined} controls autoPlay playsInline />}</div>}
+    {preview && <div className="pms-modal" role="dialog" aria-modal="true" onClick={() => setPreview(null)}><button type="button" onClick={() => setPreview(null)}>إغلاق ×</button>{preview.media_type === "image" ? <img src={url(preview.storage_path)} alt={preview.alt_text || preview.title} /> : <video src={url(preview.storage_path)} poster={preview.poster_path ? url(preview.poster_path) : undefined} controls playsInline preload="metadata" />}</div>}
   </section>;
 }
