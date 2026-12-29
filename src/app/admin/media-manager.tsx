@@ -3,13 +3,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
+import * as tus from "tus-js-client";
 
 type Project = { id:string; title:string; category:string|null; video_path?:string|null };
 type Asset = { id:string; project_id:string; storage_path:string; media_type:string; title:string; alt_text:string; sort_order:number; created_at:string };
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
-const MAX_IMAGE=20*1024*1024, MAX_VIDEO=50*1024*1024;
+const MAX_IMAGE=20*1024*1024, MAX_VIDEO=500*1024*1024;
 const posterExtension=(poster:Blob)=>poster.type==="image/webp"?"webp":"jpg";
+
+async function uploadVideoResumable(file:File,path:string,token:string,onProgress:(percent:number)=>void):Promise<void>{
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(!url||!key)throw new Error("إعدادات التخزين غير مكتملة.");
+ await new Promise<void>((resolve,reject)=>{
+  const upload=new tus.Upload(file,{
+   endpoint:`${url}/storage/v1/upload/resumable`,chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000,10000,20000],
+   headers:{apikey:key,Authorization:`Bearer ${token}`},
+   metadata:{bucketName:"project-media",objectName:path,contentType:file.type,cacheControl:"31536000"},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
+   onError:error=>reject(error),
+   onProgress:(sent,total)=>onProgress(Math.round(sent/total*100)),
+   onSuccess:()=>resolve(),
+  });
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
+ });
+}
+
 
 export function MediaManager({projects}:{projects:Project[]}) {
  const supabase=useMemo(()=>createClient(),[]);
@@ -97,7 +116,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
   for(const f of picked){
    if(IMAGE_TYPES[f.type]&&f.size<=MAX_IMAGE)continue;
    if(VIDEO_TYPES[f.type]&&f.size<=MAX_VIDEO)continue;
-   setMessage("الصورة يجب أن تكون JPG أو PNG أو WebP حتى 20MB، والفيديو MP4 أو WebM أو MOV حتى 50MB.");return;
+   setMessage("الصورة يجب أن تكون JPG أو PNG أو WebP حتى 20MB، والفيديو MP4 أو WebM أو MOV حتى 500MB.");return;
   }
   setFiles(previous=>[...previous,...picked]);setMessage("");
  }
@@ -108,32 +127,83 @@ export function MediaManager({projects}:{projects:Project[]}) {
   try{
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||!user)throw new Error("انتهت جلسة الدخول.");
+   const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+   if(sessionError||!sessionData.session?.access_token)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
    const firstOrder=current.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
    for(let i=0;i<files.length;i++){
     const file=files[i];const ext=IMAGE_TYPES[file.type]??VIDEO_TYPES[file.type];const sortOrder=firstOrder+i;
     if(VIDEO_TYPES[file.type]){
-     setMessage(`جارٍ استخراج صورة من الفيديو: ${file.name}`);
-     const poster=await extractVideoPoster(file);
-     const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
-     const {error:posterError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
-     if(posterError)throw new Error(`تعذر حفظ صورة غلاف الفيديو ${file.name}: ${posterError.message}`);
-     uploaded.push(posterPath);
-     rows.push({project_id:projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${file.name}`.slice(0,120),alt_text:"",sort_order:sortOrder});
+     try{
+      setMessage(`جارٍ استخراج غلاف الفيديو: ${file.name}`);
+      const poster=await extractVideoPoster(file);
+      const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
+      const {error:posterError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
+      if(posterError)throw posterError;
+      uploaded.push(posterPath);
+      rows.push({project_id:projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${file.name}`.slice(0,120),alt_text:"",sort_order:sortOrder});
+     }catch(posterError){console.warn("Video poster extraction failed; continuing with video upload",posterError);}
     }
     const path=`${user.id}/${projectId}/${crypto.randomUUID()}.${ext}`;
-    const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
-    if(error)throw new Error(`تعذر رفع ${file.name}: ${error.message}`);
+    if(VIDEO_TYPES[file.type]){
+     setMessage(`جارٍ رفع الفيديو ${i+1} من ${files.length}: ${file.name} — 0%`);
+     await uploadVideoResumable(file,path,sessionData.session.access_token,percent=>{setProgress(Math.round(((i+percent/100)/files.length)*90));setMessage(`جارٍ رفع الفيديو ${i+1} من ${files.length}: ${file.name} — ${percent}%`);});
+    }else{
+     setMessage(`جارٍ رفع الصورة ${i+1} من ${files.length}: ${file.name}`);
+     const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,cacheControl:"31536000",upsert:false});
+     if(error)throw new Error(`تعذر رفع ${file.name}: ${error.message}`);
+    }
     uploaded.push(path);
     rows.push({project_id:projectId,owner_id:user.id,storage_path:path,media_type:IMAGE_TYPES[file.type]?"image":"video",title:file.name.replace(/\.[^.]+$/,"").slice(0,120),alt_text:"",sort_order:sortOrder});
-    setProgress(Math.round((i+1)/files.length*85));
+    setProgress(Math.round((i+1)/files.length*90));
    }
    const {error:saveError}=await supabase.from("project_media_assets").insert(rows);
    if(saveError)throw new Error("تم رفع الملفات لكن تعذر حفظ بياناتها: "+saveError.message);
-   setProgress(100);setMessage(`تمت إضافة ${rows.length} ملفًا إلى المشروع.`);setFiles([]);await refresh();
+   setProgress(100);setMessage(`تمت إضافة ${files.length} ملفًا بنجاح إلى المشروع.`);setFiles([]);await refresh();
   }catch(e){
    if(uploaded.length)await supabase.storage.from("project-media").remove(uploaded);
    setMessage(e instanceof Error?e.message:"حدث خطأ أثناء الرفع.");
   }finally{setBusy(false);}
+ }
+ async function replaceVideo(asset:Asset,file:File){
+  if(busy)return;
+  if(!VIDEO_TYPES[file.type]||file.size>MAX_VIDEO){setMessage("الفيديو يجب أن يكون MP4 أو WebM أو MOV وبحد أقصى 500MB.");return;}
+  setBusy(true);setProgress(0);setMessage("جارٍ تجهيز استبدال الفيديو...");
+  let newPath:string|undefined;let newPosterPath:string|undefined;
+  try{
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user)throw new Error("انتهت جلسة الدخول.");
+   const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+   if(sessionError||!sessionData.session?.access_token)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+   newPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${VIDEO_TYPES[file.type]}`;
+   await uploadVideoResumable(file,newPath,sessionData.session.access_token,percent=>{setProgress(percent);setMessage(`جارٍ رفع الفيديو البديل... ${percent}%`);});
+   try{
+    const poster=await extractVideoPoster(file);
+    newPosterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
+    const {error}=await supabase.storage.from("project-media").upload(newPosterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
+    if(error)throw error;
+   }catch(error){console.warn("Replacement poster extraction failed",error);newPosterPath=undefined;}
+   const {error:updateError}=await supabase.from("project_media_assets").update({storage_path:newPath,title:file.name.replace(/\.[^.]+$/,"").slice(0,120)}).eq("id",asset.id);
+   if(updateError)throw updateError;
+   const oldPoster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);
+   if(oldPoster){
+    if(newPosterPath){
+     const {error:posterUpdateError}=await supabase.from("project_media_assets").update({storage_path:newPosterPath,title:`غلاف ${file.name}`.slice(0,120)}).eq("id",oldPoster.id);
+     if(posterUpdateError)throw posterUpdateError;
+    }else{
+     await supabase.from("project_media_assets").delete().eq("id",oldPoster.id);
+    }
+   }else if(newPosterPath){
+    const {error:posterInsertError}=await supabase.from("project_media_assets").insert({project_id:projectId,owner_id:user.id,storage_path:newPosterPath,media_type:"poster",title:`غلاف ${file.name}`.slice(0,120),alt_text:"",sort_order:asset.sort_order});
+    if(posterInsertError)throw posterInsertError;
+   }
+   const oldPaths=[asset.storage_path,...(oldPoster?[oldPoster.storage_path]:[])];
+   await supabase.storage.from("project-media").remove(oldPaths);
+   setMessage("تم استبدال الفيديو بنجاح.");await refresh();
+  }catch(error){
+   if(newPath)await supabase.storage.from("project-media").remove([newPath]);
+   if(newPosterPath)await supabase.storage.from("project-media").remove([newPosterPath]);
+   setMessage(error instanceof Error?error.message:"تعذر استبدال الفيديو.");
+  }finally{setBusy(false);setProgress(0);}
  }
  async function generateLegacyPoster(){
   if(!selected?.video_path||busy)return;
@@ -192,12 +262,12 @@ export function MediaManager({projects}:{projects:Project[]}) {
  return <section className="media-manager folder-admin">
   <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
   <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{(["interior","exterior","landscape"] as const).map(category=>{const items=projects.filter(p=>p.category===category);return items.length?<optgroup key={category} label={category==="interior"?"التشطيبات الداخلية":category==="exterior"?"الواجهات المعمارية":"اللاندسكيب"}>{items.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>:null;})}</select></label>
-  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>{selectFiles(e.target.files);e.currentTarget.value="";}}/></label>
+  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 500MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>{selectFiles(e.target.files);e.currentTarget.value="";}}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
   <div className="folder-media-section"><div className="folder-media-heading"><h4>صور المشروع</h4><span>{current.filter(a=>a.media_type==="image").length} صورة</span></div><div className="folder-assets-grid">{current.filter(asset=>asset.media_type==="image").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;return <article className="folder-asset" key={asset.id}><img src={url} alt={asset.title}/><div className="folder-asset-actions"><strong>{asset.title||"صورة"}</strong><span><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type!=="poster")[0]?.id===asset.id} onClick={()=>move(asset,-1)} aria-label="تحريك لأعلى">↑</button> <button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type!=="poster").at(-1)?.id===asset.id} onClick={()=>move(asset,1)} aria-label="تحريك لأسفل">↓</button> <button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></span></div></article>;})}</div></div>
-  <div className="folder-media-section"><div className="folder-media-heading"><h4>فيديوهات المشروع</h4><span>{current.filter(a=>a.media_type==="video").length} فيديو</span></div>{current.some(a=>a.media_type==="video")?<div className="folder-video-list">{current.filter(asset=>asset.media_type==="video").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;const poster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);const posterUrl=poster?supabase.storage.from("project-media").getPublicUrl(poster.storage_path).data.publicUrl:undefined;return <article className="folder-video-row" key={asset.id}><div className="folder-video-preview">{posterUrl?<img src={posterUrl} alt={asset.title}/>:<span>▶</span>}</div><div className="folder-video-info"><strong>{asset.title||"فيديو المشروع"}</strong><small>{asset.storage_path.split("/").pop()}</small><video src={url} poster={posterUrl} controls playsInline preload="metadata"/></div><div className="folder-video-actions"><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type==="video")[0]?.id===asset.id} onClick={()=>move(asset,-1)} aria-label="تحريك الفيديو لأعلى">↑</button><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type==="video").at(-1)?.id===asset.id} onClick={()=>move(asset,1)} aria-label="تحريك الفيديو لأسفل">↓</button><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف الفيديو</button></div></article>;})}</div>:<p className="folder-video-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد. يمكنك اختيار عدة فيديوهات مرة واحدة من مربع الإضافة بالأعلى.</p>}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
+  <div className="folder-media-section"><div className="folder-media-heading"><h4>فيديوهات المشروع</h4><span>{current.filter(a=>a.media_type==="video").length} فيديو</span></div>{current.some(a=>a.media_type==="video")?<div className="folder-video-list">{current.filter(asset=>asset.media_type==="video").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;const poster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);const posterUrl=poster?supabase.storage.from("project-media").getPublicUrl(poster.storage_path).data.publicUrl:undefined;return <article className="folder-video-row" key={asset.id}><div className="folder-video-preview">{posterUrl?<img src={posterUrl} alt={asset.title}/>:<span>▶</span>}</div><div className="folder-video-info"><strong>{asset.title||"فيديو المشروع"}</strong><small>{asset.storage_path.split("/").pop()}</small><video src={url} poster={posterUrl} controls playsInline preload="metadata"/></div><div className="folder-video-actions"><label className="button button-secondary">استبدال الفيديو<input type="file" accept="video/mp4,video/webm,video/quicktime" disabled={busy} hidden onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void replaceVideo(asset,file);e.currentTarget.value="";}}/></label><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type==="video")[0]?.id===asset.id} onClick={()=>move(asset,-1)} aria-label="تحريك الفيديو لأعلى">↑</button><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type==="video").at(-1)?.id===asset.id} onClick={()=>move(asset,1)} aria-label="تحريك الفيديو لأسفل">↓</button><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف الفيديو</button></div></article>;})}</div>:<p className="folder-video-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد. يمكنك اختيار عدة فيديوهات مرة واحدة من مربع الإضافة بالأعلى.</p>}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
   <p role="status" aria-live="polite">{message}</p>
  </section>;
 }
