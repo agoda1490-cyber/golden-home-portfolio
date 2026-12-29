@@ -29,9 +29,9 @@ export async function POST(request: Request) {
   const galleryPaths = Array.isArray(payload.galleryPaths) && payload.galleryPaths.every((path): path is string => typeof path === "string") ? payload.galleryPaths : null;
   const videoPath = typeof payload.videoPath === "string" && payload.videoPath ? payload.videoPath : null;
   const thumbnailPath = typeof payload.thumbnailPath === "string" && payload.thumbnailPath ? payload.thumbnailPath : null;
-  if (!title || title.length > 120 || description.length > 1000 || !["interior","exterior","landscape"].includes(category) || (videoPath !== null && (thumbnailPath === null || !thumbnailPath.toLowerCase().endsWith(".webp")))) return NextResponse.json({ error: "تأكد من اسم المشروع والوصف." }, { status: 400 });
+  if (!title || title.length > 120 || description.length > 1000 || !["interior","exterior","landscape"].includes(category) || (videoPath !== null && (thumbnailPath === null || !/\.(jpg|png|webp)$/i.test(thumbnailPath)))) return NextResponse.json({ error: "تأكد من اسم المشروع والوصف." }, { status: 400 });
   const validGallery = galleryPaths !== null && galleryPaths.length <= 29 && new Set(galleryPaths).size === galleryPaths.length && galleryPaths.every((path) => isOwnedFile(path,user.id,["jpg","png","webp"]));
-  if ((imagePath && !isOwnedFile(imagePath,user.id,["jpg","png","webp"])) || !validGallery || (videoPath && !isOwnedFile(videoPath,user.id,["mp4","webm","mov"])) || (thumbnailPath && !isOwnedFile(thumbnailPath,user.id,["jpg","webp"]))) {
+  if ((imagePath && !isOwnedFile(imagePath,user.id,["jpg","png","webp"])) || !validGallery || (videoPath && !isOwnedFile(videoPath,user.id,["mp4","webm","mov"])) || (thumbnailPath && !isOwnedFile(thumbnailPath,user.id,["jpg","png","webp"]))) {
     return NextResponse.json({ error: "مسار أحد ملفات المشروع غير صالح." }, { status: 400 });
   }
   const { data: project, error: insertError } = await supabase.from("projects").insert({
@@ -71,7 +71,7 @@ export async function PATCH(request: Request) {
     galleryPaths.every((path) => isOwnedFile(path,user.id,["jpg","png","webp"]));
   if (!id || !title || title.length > 120 || description.length > 1000 || !["interior","exterior","landscape"].includes(category) || typeof published !== "boolean" || (published && typeof videoPath === "string" && (typeof thumbnailPath !== "string" || !thumbnailPath.toLowerCase().endsWith(".webp")) ) ||
       !validGallery || !(imagePath === null || (typeof imagePath === "string" && isOwnedFile(imagePath,user.id,["jpg","png","webp"]))) || !(videoPath === null || (typeof videoPath === "string" && isOwnedFile(videoPath,user.id,["mp4","webm","mov"]))) ||
-      !(thumbnailPath === null || (typeof thumbnailPath === "string" && isOwnedFile(thumbnailPath,user.id,["jpg","webp"])))) {
+      !(thumbnailPath === null || (typeof thumbnailPath === "string" && isOwnedFile(thumbnailPath,user.id,["jpg","png","webp"])))) {
     return NextResponse.json({ error: "تأكد من بيانات المشروع قبل الحفظ." }, { status: 400 });
   }
   const { data: existing, error: lookupError } = await supabase.from("projects")
