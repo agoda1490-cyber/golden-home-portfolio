@@ -9,7 +9,7 @@ const MAX_VIDEO_SIZE=50*1024*1024;
 const MAX_IMAGE_SIZE=5*1024*1024;
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
-async function withUploadTimeout<T>(task:Promise<T>,label:string):Promise<T>{let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([task,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error(`استغرق رفع ${label} وقتًا أطول من اللازم. تحقق من الاتصال وحاول مرة أخرى.`)),60000);})]);}finally{if(timer)clearTimeout(timer);}}
+async function withUploadTimeout<T>(task:Promise<T>,label:string):Promise<T>{let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([task,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error(`استغرق رفع ${label} أكثر من 10 دقائق. تحقق من الاتصال وحاول مرة أخرى.`)),600000);})]);}finally{if(timer)clearTimeout(timer);}}
 
 export function ProjectForm(){
   const router=useRouter();const formRef=useRef<HTMLFormElement>(null);
