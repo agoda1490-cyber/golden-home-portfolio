@@ -4,12 +4,39 @@ import { useRef,useState,type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
+import * as tus from "tus-js-client";
 
-const MAX_VIDEO_SIZE=50*1024*1024;
-const MAX_IMAGE_SIZE=5*1024*1024;
+const MAX_VIDEO_SIZE=500*1024*1024;
+const MAX_IMAGE_SIZE=25*1024*1024;
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
-async function withUploadTimeout<T>(task:Promise<T>,label:string):Promise<T>{let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([task,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error(`استغرق رفع ${label} أكثر من 10 دقائق. تحقق من الاتصال وحاول مرة أخرى.`)),600000);})]);}finally{if(timer)clearTimeout(timer);}}
+async function compressImage(file:File):Promise<Blob>{
+ const bitmap=await createImageBitmap(file);
+ try{
+  const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("تعذر تجهيز الصورة للضغط.");
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("تعذر ضغط الصورة.")),"image/webp",0.82));
+ }finally{bitmap.close();}
+}
+async function uploadVideoResumable(file:File,path:string,token:string,onProgress:(percent:number)=>void):Promise<void>{
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(!url||!key)throw new Error("إعدادات التخزين غير مكتملة.");
+ await new Promise<void>((resolve,reject)=>{
+  const upload=new tus.Upload(file,{
+   endpoint:`${url}/storage/v1/upload/resumable`,chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000,10000,20000],
+   headers:{apikey:key,Authorization:`Bearer ${token}`},
+   metadata:{bucketName:"project-media",objectName:path,contentType:file.type,cacheControl:"31536000"},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,
+   onError:error=>reject(error),
+   onProgress:(sent,total)=>onProgress(Math.round(sent/total*100)),
+   onSuccess:()=>resolve(),
+  });
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
+ });
+}
 
 export function ProjectForm(){
   const router=useRouter();const formRef=useRef<HTMLFormElement>(null);
@@ -22,9 +49,9 @@ export function ProjectForm(){
     const video=data.get("video");
     if(!title)return setMessage("اسم المشروع مطلوب.");
     if(images.length>30)return setMessage("الحد الأقصى 30 صورة للمشروع.");
-    if(images.some(file=>file.size>MAX_IMAGE_SIZE||!IMAGE_TYPES[file.type]))return setMessage("كل صورة يجب أن تكون JPG أو PNG أو WebP وبحد أقصى 5 ميجابايت.");
+    if(images.some(file=>file.size>MAX_IMAGE_SIZE||!IMAGE_TYPES[file.type]))return setMessage("كل صورة يجب أن تكون JPG أو PNG أو WebP وبحد أقصى 25 ميجابايت قبل الضغط.");
     if(video instanceof File&&video.size>0&&!VIDEO_TYPES[video.type])return setMessage("صيغة الفيديو غير مدعومة. استخدم MP4 أو WebM أو MOV.");
-    if(video instanceof File&&video.size>MAX_VIDEO_SIZE)return setMessage("حجم الفيديو يجب ألا يتجاوز 50 ميجابايت.");
+    if(video instanceof File&&video.size>MAX_VIDEO_SIZE)return setMessage("حجم الفيديو يجب ألا يتجاوز 500 ميجابايت.");
     setBusy(true);const supabase=createClient();const uploaded:string[]=[];let requestStarted=false;
     try{
       const {data:{user},error:userError}=await supabase.auth.getUser();
@@ -32,9 +59,11 @@ export function ProjectForm(){
       const imagePaths:string[]=[];
       for(let i=0;i<images.length;i++){
         const file=images[i];
-        setMessage(`جارٍ رفع الصورة ${i+1} من ${images.length}...`);
-        const path=`${user.id}/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
-        const {error}=await withUploadTimeout(supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false}),`الصورة ${i+1}`);
+        setMessage(`جارٍ ضغط الصورة ${i+1} من ${images.length}...`);
+        const optimized=await compressImage(file);
+        const path=`${user.id}/${crypto.randomUUID()}.webp`;
+        setMessage(`جارٍ رفع الصورة ${i+1} من ${images.length} (${(optimized.size/1024/1024).toFixed(1)} ميجابايت بعد الضغط)...`);
+        const {error}=await supabase.storage.from("project-media").upload(path,optimized,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
         if(error)throw new Error(`تعذر رفع الصورة: ${error.message}`);
         uploaded.push(path);imagePaths.push(path);
       }
@@ -54,8 +83,9 @@ export function ProjectForm(){
         }
         setMessage("جارٍ رفع الفيديو...");
         videoPath=`${user.id}/${crypto.randomUUID()}.${VIDEO_TYPES[video.type]}`;
-        const {error}=await withUploadTimeout(supabase.storage.from("project-media").upload(videoPath,video,{contentType:video.type,upsert:false}),"الفيديو");
-        if(error)throw new Error(`تعذر رفع الفيديو: ${error.message}`);
+        const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+        if(sessionError||!sessionData.session?.access_token)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+        await uploadVideoResumable(video,videoPath,sessionData.session.access_token,percent=>setMessage(`جارٍ رفع الفيديو بطريقة مجزأة قابلة للاستكمال... ${percent}%`));
         uploaded.push(videoPath);
       }
       setMessage("جارٍ حفظ بيانات المشروع...");requestStarted=true;
@@ -74,7 +104,7 @@ export function ProjectForm(){
     <label>صورة غلاف المشروع وباقي الصور (أول صورة تختارها ستكون غلاف المجلد)</label><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple/>
     <label>فيديو أولي للمشروع (يمكنك إضافة فيديوهات أخرى لاحقًا من إدارة ملفات المشروع)</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
     <button className="button" type="submit" disabled={busy}>{busy?"جارٍ رفع وحفظ المشروع...":"حفظ المشروع"}</button>
-    <p className="muted">حتى 30 صورة للمشروع، كل صورة بحد أقصى 5 ميجابايت. الفيديو MP4 أو WebM أو MOV حتى 50 ميجابايت. سيتم استخراج صورة غلاف تلقائيًا من الفيديو إذا لم تضف صورة غلاف. ويمكنك إضافة عدد أكبر من الصور والفيديوهات بعد إنشاء المشروع من قسم إدارة ملفات المشاريع.</p>
+    <p className="muted">حتى 30 صورة للمشروع، كل صورة حتى 25 ميجابايت قبل الضغط التلقائي إلى WebP. الفيديو MP4 أو WebM أو MOV حتى 500 ميجابايت، مع رفع مجزأ قابل للاستكمال. سيتم استخراج صورة غلاف تلقائيًا من الفيديو إذا لم تضف صورة غلاف. ويمكنك إضافة عدد أكبر من الصور والفيديوهات بعد إنشاء المشروع من قسم إدارة ملفات المشاريع.</p>
     {message?<p role="status" aria-live="polite" className="muted">{message}</p>:null}
   </form>;
 }
