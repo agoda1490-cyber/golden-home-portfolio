@@ -6,7 +6,7 @@ import { extractVideoPoster } from "@/lib/video-poster";
 import * as tus from "tus-js-client";
 
 type Project = { id: string; title: string; category: string | null };
-type Media = { id: string; project_id: string; storage_path: string; media_type: "image" | "video" | "poster"; title: string; alt_text: string; sort_order: number; is_cover: boolean; duration_seconds: number | null; mime_type: string | null; file_size: number | null; poster_path: string | null };
+type Media = { id: string; project_id: string; storage_path: string; media_type: "image" | "video" | "poster"; title: string; alt_text: string; sort_order: number; is_cover: boolean; duration_seconds: number | null; mime_type: string | null; file_size: number | null; poster_path: string | null; posterState?: "ready" | "local-preview" | "uploading" | "fallback" | "failed"; posterUrl?: string | null; localPosterUrl?: string | null; videoSrc?: string | null };
 type QueueItem = { id: string; file: File; progress: number; status: "queued" | "uploading" | "error" | "done"; error?: string; localPosterUrl?: string; posterState?: "ready" | "local-preview" | "uploading" | "fallback" | "failed" };
 const IMAGE = new Set(["image/jpeg", "image/png", "image/webp"]);
 const VIDEO = new Set(["video/mp4", "video/webm", "video/quicktime"]);
@@ -280,14 +280,13 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       newPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "." + ext;
       if (item.media_type === "video") {
         await tusUpload(file, newPath, session.session.access_token, () => undefined, new AbortController().signal);
-        try { const poster = await extractVideoPoster(file); posterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg"); const { error } = await supabase.storage.from("project-media").upload(posterPath, poster, { contentType: poster.type, cacheControl: "31536000" }); if (error) throw error; } catch (e) { console.warn("poster unavailable", e); }
       } else {
         const { error } = await supabase.storage.from("project-media").upload(newPath, body, { contentType: mime, cacheControl: "31536000" }); if (error) throw error;
       }
       const { data: project, error: projectReadError } = await supabase.from("projects")
         .select("image_path,gallery_paths,video_path,thumbnail_path").eq("id", projectId).single();
       if (projectReadError || !project) throw new Error("تعذر قراءة مراجع المشروع قبل الاستبدال.");
-      const { error } = await supabase.from("project_media_assets").update({ storage_path: newPath, title: file.name.replace(/\.[^.]+$/, ""), mime_type: mime, file_size: body.size, width, height, poster_path: posterPath }).eq("id", item.id);
+      const { error } = await supabase.from("project_media_assets").update({ storage_path: newPath, title: file.name.replace(/\.[^.]+$/, ""), mime_type: mime, file_size: body.size, width, height, poster_path: null }).eq("id", item.id);
       if (error) throw error;
       const patch: { image_path?: string | null; gallery_paths?: string[]; video_path?: string | null; thumbnail_path?: string | null } = {};
       if (project.image_path === item.storage_path) patch.image_path = newPath;
@@ -303,6 +302,17 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       }
       await supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);
       await refresh(); setStatus("تم الاستبدال مع الاحتفاظ بمكان العنصر.");
+      if (item.media_type === "video") void (async () => {
+        try {
+          const poster = await extractVideoPoster(file);
+          const finalPosterPath = user.id + "/" + projectId + "/" + crypto.randomUUID() + (poster.type === "image/webp" ? ".webp" : ".jpg");
+          const { error: uploadError } = await supabase.storage.from("project-media").upload(finalPosterPath, poster, { contentType: poster.type, cacheControl: "31536000", upsert: false });
+          if (uploadError) throw uploadError;
+          const { error: saveError } = await supabase.from("project_media_assets").update({ poster_path: finalPosterPath }).eq("id", item.id);
+          if (saveError) { await supabase.storage.from("project-media").remove([finalPosterPath]); throw saveError; }
+          await refresh();
+        } catch { setStatus("تم استبدال الفيديو؛ تعذر إنشاء غلافه، والتشغيل متاح."); }
+      })();
     } catch (error) { if (newPath) await supabase.storage.from("project-media").remove([newPath]); if (posterPath) await supabase.storage.from("project-media").remove([posterPath]); setStatus(error instanceof Error ? error.message : "فشل الاستبدال."); }
     finally { setSaving(false); }
   }
