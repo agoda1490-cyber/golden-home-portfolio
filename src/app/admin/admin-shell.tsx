@@ -25,7 +25,7 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
   const [menuOpen,setMenuOpen]=useState(false);
   const [activeVisitors,setActiveVisitors]=useState<number|null>(null);
   const [totalVisitors,setTotalVisitors]=useState<number|null>(null);
-  useEffect(()=>{ let alive=true; const supabase=createClient(); const refresh=async()=>{ const [{data:active,error:activeError},{data:total,error:totalError}]=await Promise.all([supabase.rpc("gh_active_visitors"),supabase.rpc("gh_total_visitors")]); if(alive&&!activeError) setActiveVisitors(active??0); if(alive&&!totalError) setTotalVisitors(total??0); }; void refresh(); const timer=window.setInterval(()=>void refresh(),30000); return ()=>{alive=false;window.clearInterval(timer);}; },[]);
+  useEffect(()=>{ let alive=true; const supabase=createClient(); const refreshTotal=async()=>{const {data,error}=await supabase.rpc("gh_total_visitors");if(alive&&!error)setTotalVisitors(data??0);}; void refreshTotal(); const channel=supabase.channel("gh-live-visitors").on("presence",{event:"sync"},()=>{if(!alive)return;const state=channel.presenceState();setActiveVisitors(Object.keys(state).length);}).subscribe(); return ()=>{alive=false;void supabase.removeChannel(channel);}; },[]);
   const published=projects.filter(p=>p.published).length;
   const drafts=projects.length-published;
   const mediaProjects=projects.map(p=>({id:p.id,title:p.title,category:p.category,video_path:p.video_path}));
@@ -57,7 +57,7 @@ export function AdminShell({settings,projects,saveSettings}:Props) {
           <article><span className="gh-stat-icon">✓</span><small>مشروعات منشورة</small><strong>{published}</strong><em>ظاهرة على الموقع</em></article>
           <article><span className="gh-stat-icon">◷</span><small>مسودات</small><strong>{drafts}</strong><em>غير منشورة حاليًا</em></article>
           <article><span className="gh-stat-icon">◉</span><small>إجمالي الزوار</small><strong>{totalVisitors===null?"—":totalVisitors}</strong><em>زوار تم رصدهم منذ تفعيل العداد</em></article>
-          <article><span className="gh-stat-icon">◎</span><small>الزوار المتصلون الآن</small><strong>{activeVisitors===null?"—":activeVisitors}</strong><em>تحديث تلقائي كل 30 ثانية</em></article>
+          <article><span className="gh-stat-icon">◎</span><small>الزوار المتصلون الآن</small><strong>{activeVisitors===null?"—":activeVisitors}</strong><em>تحديث فوري عبر الاتصال المباشر</em></article>
         </div>
         <div className="gh-section-heading"><div><h3>إدارة سريعة</h3><p>انتقل مباشرة إلى القسم الذي تريد تعديله.</p></div></div>
         <div className="gh-quick-grid">
