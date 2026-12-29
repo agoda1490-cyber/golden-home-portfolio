@@ -24,7 +24,11 @@ async function compressImage(file:File):Promise<Blob>{
   canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
   const ctx=canvas.getContext("2d");if(!ctx)throw new Error("تعذر تجهيز الصورة للضغط.");
   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-  return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("تعذر ضغط الصورة.")),"image/webp",0.82));
+  const webp=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
+  if(webp?.type==="image/webp")return webp;
+  const jpeg=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.88));
+  if(jpeg?.type==="image/jpeg")return jpeg;
+  throw new Error("تعذر ضغط الصورة في هذا المتصفح.");
  }finally{bitmap.close();}
 }
 async function uploadVideoResumable(file:File,path:string,token:string,onProgress:(percent:number)=>void):Promise<void>{
@@ -67,9 +71,10 @@ export function ProjectForm(){
         const file=images[i];
         setMessage(`جارٍ ضغط الصورة ${i+1} من ${images.length}...`);
         const optimized=await compressImage(file);
-        const path=`${user.id}/${crypto.randomUUID()}.webp`;
+        const extension=optimized.type==="image/webp"?"webp":"jpg";
+        const path=`${user.id}/${crypto.randomUUID()}.${extension}`;
         setMessage(`جارٍ رفع الصورة ${i+1} من ${images.length} (${(optimized.size/1024/1024).toFixed(1)} ميجابايت بعد الضغط)...`);
-        const {error}=await withMediaUploadTimeout(supabase.storage.from("project-media").upload(path,optimized,{contentType:"image/webp",cacheControl:"31536000",upsert:false}),"الصورة");
+        const {error}=await withMediaUploadTimeout(supabase.storage.from("project-media").upload(path,optimized,{contentType:optimized.type,cacheControl:"31536000",upsert:false}),"الصورة");
         if(error)throw new Error(`تعذر رفع الصورة: ${error.message}`);
         uploaded.push(path);imagePaths.push(path);
       }
@@ -110,7 +115,7 @@ export function ProjectForm(){
     <label>صورة غلاف المشروع وباقي الصور (أول صورة تختارها ستكون غلاف المجلد)</label><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple/>
     <label>فيديو أولي للمشروع (يمكنك إضافة فيديوهات أخرى لاحقًا من إدارة ملفات المشروع)</label><input name="video" type="file" accept="video/mp4,video/webm,video/quicktime"/>
     <button className="button" type="submit" disabled={busy}>{busy?"جارٍ رفع وحفظ المشروع...":"حفظ المشروع"}</button>
-    <p className="muted">حتى 30 صورة للمشروع، كل صورة حتى 25 ميجابايت قبل الضغط التلقائي إلى WebP. الفيديو MP4 أو WebM أو MOV حتى 500 ميجابايت، مع رفع مجزأ قابل للاستكمال. سيتم استخراج صورة غلاف تلقائيًا من الفيديو إذا لم تضف صورة غلاف. ويمكنك إضافة عدد أكبر من الصور والفيديوهات بعد إنشاء المشروع من قسم إدارة ملفات المشاريع.</p>
+    <p className="muted">حتى 30 صورة للمشروع، كل صورة حتى 25 ميجابايت قبل الضغط التلقائي إلى WebP أو JPEG حسب دعم المتصفح. الفيديو MP4 أو WebM أو MOV حتى 500 ميجابايت، مع رفع مجزأ قابل للاستكمال. سيتم استخراج صورة غلاف تلقائيًا من الفيديو إذا لم تضف صورة غلاف. ويمكنك إضافة عدد أكبر من الصور والفيديوهات بعد إنشاء المشروع من قسم إدارة ملفات المشاريع.</p>
     {message?<p role="status" aria-live="polite" className="muted">{message}</p>:null}
   </form>;
 }
