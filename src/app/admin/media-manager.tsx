@@ -9,6 +9,7 @@ type Asset = { id:string; project_id:string; storage_path:string; media_type:str
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const MAX_IMAGE=20*1024*1024, MAX_VIDEO=50*1024*1024;
+const posterExtension=(poster:Blob)=>poster.type==="image/webp"?"webp":"jpg";
 
 export function MediaManager({projects}:{projects:Project[]}) {
  const supabase=useMemo(()=>createClient(),[]);
@@ -72,8 +73,8 @@ export function MediaManager({projects}:{projects:Project[]}) {
       let posterPath:string|undefined;
       try{
        const poster=await extractVideoPoster(task.url);
-       posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.webp`;
-       const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+       posterPath=`${user.id}/${task.projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
+       const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
        if(uploadError)throw uploadError;
        const {error:insertError}=await supabase.from("project_media_assets").insert({project_id:task.projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${task.title}`.slice(0,120),alt_text:task.legacy?"legacy-video-poster":"video-poster",sort_order:task.sortOrder});
        if(insertError){await supabase.storage.from("project-media").remove([posterPath]);throw insertError;}
@@ -113,8 +114,8 @@ export function MediaManager({projects}:{projects:Project[]}) {
     if(VIDEO_TYPES[file.type]){
      setMessage(`جارٍ استخراج صورة من الفيديو: ${file.name}`);
      const poster=await extractVideoPoster(file);
-     const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.webp`;
-     const {error:posterError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+     const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
+     const {error:posterError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
      if(posterError)throw new Error(`تعذر حفظ صورة غلاف الفيديو ${file.name}: ${posterError.message}`);
      uploaded.push(posterPath);
      rows.push({project_id:projectId,owner_id:user.id,storage_path:posterPath,media_type:"poster",title:`غلاف ${file.name}`.slice(0,120),alt_text:"",sort_order:sortOrder});
@@ -143,8 +144,8 @@ export function MediaManager({projects}:{projects:Project[]}) {
    if(authError||!user)throw new Error("انتهت جلسة الدخول.");
    const videoUrl=supabase.storage.from("project-media").getPublicUrl(selected.video_path).data.publicUrl;
    const poster=await extractVideoPoster(videoUrl);
-   const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.webp`;
-   const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+   const posterPath=`${user.id}/${projectId}/${crypto.randomUUID()}.${posterExtension(poster)}`;
+   const {error:uploadError}=await supabase.storage.from("project-media").upload(posterPath,poster,{contentType:poster.type,cacheControl:"31536000",upsert:false});
    if(uploadError)throw new Error("تعذر حفظ صورة الغلاف: "+uploadError.message);
    uploaded=posterPath;
    const nextOrder=current.reduce((max,a)=>Math.max(max,a.sort_order),-1)+1;
