@@ -9,6 +9,7 @@ const MAX_VIDEO_SIZE=50*1024*1024;
 const MAX_IMAGE_SIZE=5*1024*1024;
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+async function withUploadTimeout<T>(task:Promise<T>,label:string):Promise<T>{let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([task,new Promise<T>((_,reject)=>{timer=setTimeout(()=>reject(new Error(`استغرق رفع ${label} وقتًا أطول من اللازم. تحقق من الاتصال وحاول مرة أخرى.`)),60000);})]);}finally{if(timer)clearTimeout(timer);}}
 
 export function ProjectForm(){
   const router=useRouter();const formRef=useRef<HTMLFormElement>(null);
@@ -29,9 +30,11 @@ export function ProjectForm(){
       const {data:{user},error:userError}=await supabase.auth.getUser();
       if(userError||!user)throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
       const imagePaths:string[]=[];
-      for(const file of images){
+      for(let i=0;i<images.length;i++){
+        const file=images[i];
+        setMessage(`جارٍ رفع الصورة ${i+1} من ${images.length}...`);
         const path=`${user.id}/${crypto.randomUUID()}.${IMAGE_TYPES[file.type]}`;
-        const {error}=await supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false});
+        const {error}=await withUploadTimeout(supabase.storage.from("project-media").upload(path,file,{contentType:file.type,upsert:false}),`الصورة ${i+1}`);
         if(error)throw new Error(`تعذر رفع الصورة: ${error.message}`);
         uploaded.push(path);imagePaths.push(path);
       }
@@ -41,7 +44,7 @@ export function ProjectForm(){
         try {
           const poster=await extractVideoPoster(video);
           thumbnailPath=`${user.id}/${crypto.randomUUID()}.webp`;
-          const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+          const {error:posterError}=await withUploadTimeout(supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false}),"صورة معاينة الفيديو");
           if(posterError)throw new Error(posterError.message);
           uploaded.push(thumbnailPath);
         } catch (posterError) {
@@ -51,7 +54,7 @@ export function ProjectForm(){
         }
         setMessage("جارٍ رفع الفيديو...");
         videoPath=`${user.id}/${crypto.randomUUID()}.${VIDEO_TYPES[video.type]}`;
-        const {error}=await supabase.storage.from("project-media").upload(videoPath,video,{contentType:video.type,upsert:false});
+        const {error}=await withUploadTimeout(supabase.storage.from("project-media").upload(videoPath,video,{contentType:video.type,upsert:false}),"الفيديو");
         if(error)throw new Error(`تعذر رفع الفيديو: ${error.message}`);
         uploaded.push(videoPath);
       }
