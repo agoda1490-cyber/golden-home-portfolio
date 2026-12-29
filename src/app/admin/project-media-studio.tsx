@@ -59,7 +59,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   const [status, setStatus] = useState("Saved");
   const [preview, setPreview] = useState<Media | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ item: Media; expires: number } | null>(null);
+  const [undo, setUndo] = useState<{ item: Media; expires: number; project: { image_path: string | null; video_path: string | null; thumbnail_path: string | null; gallery_paths: string[] | null } | null } | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
   const restoredDeletes = useRef(new Set<string>());
   const selected = projects.find(p => p.id === projectId);
@@ -163,14 +163,41 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   }
 
   async function remove(item: Media) {
-    const { error } = await supabase.from("project_media_assets").delete().eq("id", item.id);
-    if (error) { setStatus("تعذر حذف العنصر."); return; }
-    setItems(old => old.filter(x => x.id !== item.id)); setUndo({ item, expires: Date.now() + 7000 });
+    const { data: project, error: projectReadError } = await supabase.from("projects")
+      .select("image_path,video_path,thumbnail_path,gallery_paths").eq("id", projectId).single();
+    if (projectReadError || !project) { setStatus("تعذر قراءة بيانات المشروع؛ لم يتم حذف العنصر."); return; }
+    const remaining = ordered.filter(x => x.id !== item.id);
+    const nextImage = remaining.find(x => x.media_type === "image");
+    const nextVideo = remaining.find(x => x.media_type === "video");
+    const patch: { image_path?: string | null; video_path?: string | null; thumbnail_path?: string | null; gallery_paths?: string[] } = {};
+    const gallery = Array.isArray(project.gallery_paths) ? project.gallery_paths.filter((p: string) => p !== item.storage_path && p !== item.poster_path) : [];
+    if (gallery.length !== (project.gallery_paths ?? []).length) patch.gallery_paths = gallery;
+    if (item.media_type === "image" && project.image_path === item.storage_path) patch.image_path = nextImage?.storage_path ?? null;
+    if (item.media_type === "video" && project.video_path === item.storage_path) {
+      patch.video_path = nextVideo?.storage_path ?? null;
+      patch.thumbnail_path = nextVideo?.poster_path ?? null;
+    }
+    const { error: deleteError } = await supabase.from("project_media_assets").delete().eq("id", item.id);
+    if (deleteError) { setStatus("تعذر حذف العنصر."); return; }
+    if (Object.keys(patch).length) {
+      const { error } = await supabase.from("projects").update(patch).eq("id", projectId);
+      if (error) {
+        await supabase.from("project_media_assets").insert({
+          id: item.id, project_id: item.project_id, owner_id: (await supabase.auth.getUser()).data.user?.id ?? "",
+          storage_path: item.storage_path, media_type: item.media_type, title: item.title, alt_text: item.alt_text,
+          sort_order: item.sort_order, is_cover: item.is_cover, duration_seconds: item.duration_seconds,
+          mime_type: item.mime_type, file_size: item.file_size, poster_path: item.poster_path
+        });
+        setStatus("تعذر تحديث مراجع المشروع؛ تم إلغاء الحذف."); return;
+      }
+    }
+    setItems(old => old.filter(x => x.id !== item.id));
+    setUndo({ item, expires: Date.now() + 7000, project });
     window.setTimeout(() => {
       setUndo(current => current?.item.id === item.id ? null : current);
       if (!restoredDeletes.current.has(item.id)) void supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);
     }, 7000);
-    setStatus("تم حذف العنصر من المكتبة. يمكنك التراجع خلال 7 ثوانٍ.");
+    setStatus("تم حذف العنصر من الاستوديو والمشروع. يمكنك التراجع خلال 7 ثوانٍ.");
   }
 
   async function undoDelete() {
@@ -182,6 +209,13 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       is_cover: item.is_cover, duration_seconds: item.duration_seconds, mime_type: item.mime_type, file_size: item.file_size, poster_path: item.poster_path
     });
     if (error) { restoredDeletes.current.delete(item.id); setStatus("انتهت مهلة التراجع أو تعذر استعادة العنصر."); return; }
+    if (undo.project) {
+      const { error: projectError } = await supabase.from("projects").update({
+        image_path: undo.project.image_path, video_path: undo.project.video_path,
+        thumbnail_path: undo.project.thumbnail_path, gallery_paths: undo.project.gallery_paths
+      }).eq("id", projectId);
+      if (projectError) { setStatus("تمت استعادة العنصر لكن تعذر استعادة مراجع المشروع."); await refresh(); return; }
+    }
     setUndo(null); await refresh(); setStatus("تم التراجع عن الحذف.");
   }
 
