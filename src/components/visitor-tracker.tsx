@@ -15,16 +15,16 @@ export function VisitorTracker() {
       window.localStorage.setItem(key, visitorId);
     }
     const supabase = createClient();
-    const heartbeat = () => {
-      void supabase.rpc("gh_visitor_heartbeat", { p_visitor_id: visitorId! });
-    };
-    heartbeat();
-    const timer = window.setInterval(heartbeat, 30000);
-    const onVisible = () => { if (document.visibilityState === "visible") heartbeat(); };
-    document.addEventListener("visibilitychange", onVisible);
+    const channel = supabase.channel("gh-live-visitors", {
+      config: { presence: { key: visitorId } },
+    });
+    channel.subscribe(async (status) => {
+      if (status === "SUBSCRIBED") {
+        await channel.track({ online_at: new Date().toISOString() });
+      }
+    });
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      void supabase.removeChannel(channel);
     };
   }, [pathname]);
   return null;
