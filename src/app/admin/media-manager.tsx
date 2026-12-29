@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { extractVideoPoster } from "@/lib/video-poster";
 
-type Project = { id:string; title:string; video_path?:string|null };
+type Project = { id:string; title:string; category:string|null; video_path?:string|null };
 type Asset = { id:string; project_id:string; storage_path:string; media_type:string; title:string; alt_text:string; sort_order:number; created_at:string };
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
