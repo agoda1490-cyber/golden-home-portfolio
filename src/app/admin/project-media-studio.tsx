@@ -11,7 +11,7 @@ type QueueItem = { id: string; file: File; progress: number; status: "queued" | 
 const IMAGE = new Set(["image/jpeg", "image/png", "image/webp"]);
 const VIDEO = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 const MAX_IMAGE = 20 * 1024 * 1024;
-const MAX_VIDEO = 500 * 1024 * 1024;
+const MAX_VIDEO = 50 * 1024 * 1024;
 
 async function optimizeImage(file: File): Promise<{ blob: Blob; width: number; height: number; ext: string }> {
   const bitmap = await createImageBitmap(file);
