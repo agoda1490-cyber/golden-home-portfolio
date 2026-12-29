@@ -349,3 +349,60 @@
 .project-lightbox-content img{display:block!important;width:auto!important;height:auto!important;max-width:94vw!important;max-height:84dvh!important;object-fit:contain!important}
 .project-lightbox-close,.project-lightbox-nav{z-index:2!important;pointer-events:auto!important;touch-action:manipulation!important}
 @media(max-width:650px){.project-detail-image-grid{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}.project-lightbox{padding:54px 8px 24px!important}.project-lightbox-content img{max-width:98vw!important;max-height:82dvh!important}}
+
+
+/* Polished video library for project administration */
+.project-video-manager{display:grid;gap:20px;color:#263442}
+.pvm-toolbar{display:flex;align-items:end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.pvm-project-select{display:grid;gap:8px;min-width:min(100%,360px);flex:1;color:#566271;font-size:12px;font-weight:600}
+.pvm-project-select select{width:100%;min-height:46px;padding:0 14px;border:1px solid #dce2e8;border-radius:8px;background:#fff;color:#243448;font:inherit;font-size:13px}
+.pvm-stats{display:flex;gap:9px;flex-wrap:wrap}
+.pvm-stats span{padding:10px 14px;border:1px solid #e6e9ed;border-radius:8px;background:#fafbfc;color:#77818c;font-size:11px}
+.pvm-stats b{margin-left:5px;color:#172a40;font:600 16px 'DM Sans',sans-serif}
+.pvm-upload-zone{position:relative;display:grid;justify-items:center;gap:7px;padding:27px 18px;border:1.5px dashed #c7b58f;border-radius:11px;background:linear-gradient(135deg,#fbfaf7,#f6f7f8);text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.pvm-upload-zone:hover{border-color:#a88b58;background:#f8f5ee}
+.pvm-upload-zone input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pvm-upload-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#172a40;color:#e5cb98;font-size:25px}
+.pvm-upload-zone strong{font-size:14px;color:#243448}
+.pvm-upload-zone small{font-size:11px;color:#77818c}
+.pvm-upload-zone em{font-style:normal;color:#a18a63;font-size:10px}
+.pvm-queue{display:grid;gap:9px;padding:15px;border:1px solid #e5e9ed;border-radius:9px;background:#fff}
+.pvm-queue>div:first-child{display:flex;align-items:center;justify-content:space-between}
+.pvm-queue>div:first-child strong{font-size:12px}
+.pvm-queue>div:first-child button{border:0;background:transparent;color:#9a7948;font-size:11px;cursor:pointer}
+.pvm-queue-item{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;border-radius:6px;background:#f7f8fa;font-size:11px}
+.pvm-queue-item>span:first-child{color:#b0915c}
+.pvm-queue-item>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pvm-queue-item small{color:#89939e;white-space:nowrap}
+.pvm-queue-item button{border:0;background:transparent;color:#9b5960;font-size:18px;cursor:pointer}
+.pvm-primary{justify-self:start;padding:10px 17px;border:0;border-radius:6px;background:#172a40;color:#fff;font-size:12px}
+.pvm-primary:hover{background:#263e58}
+.pvm-progress{display:grid;gap:8px;padding:12px 14px;border-radius:8px;background:#f5f7f9}
+.pvm-progress>div{display:flex;justify-content:space-between;gap:10px;color:#697583;font-size:11px}
+.pvm-progress b{color:#9a7d4e;font-family:'DM Sans',sans-serif}
+.pvm-progress progress{width:100%;height:7px;accent-color:#b99a65}
+.pvm-library-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #e8ebee}
+.pvm-library-heading h4{margin:0 0 5px;font-size:15px;color:#243448}
+.pvm-library-heading p{margin:0;color:#87919b;font-size:11px;line-height:1.8}
+.pvm-library-heading>span{padding:5px 10px;border-radius:20px;background:#f3f0e9;color:#9b7e4e;font-size:10px;white-space:nowrap}
+.pvm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.pvm-card{min-width:0;overflow:hidden;border:1px solid #e2e7eb;border-radius:10px;background:#fff;box-shadow:0 3px 12px #172a4008}
+.pvm-card-preview{position:relative;display:grid;place-items:center;height:160px;overflow:hidden;background:linear-gradient(135deg,#172a40,#31465d);color:#e1c48e;font-size:34px}
+.pvm-card-preview img{width:100%;height:100%;object-fit:cover}
+.pvm-number{position:absolute;top:10px;right:10px;padding:5px 9px;border:1px solid #ffffff55;border-radius:20px;background:#142235d9;color:#fff;font-size:10px}
+.pvm-card-body{display:grid;gap:6px;padding:13px 14px 10px}
+.pvm-card-body strong{overflow:hidden;color:#273748;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.pvm-card-body small{overflow:hidden;color:#929ba4;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.pvm-card-body video{width:100%;max-height:155px;margin-top:5px;border-radius:5px;background:#101820}
+.pvm-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid #edf0f2;background:#fbfcfd}
+.pvm-action{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 10px;border:1px solid #dfe4e8;border-radius:5px;background:#fff;color:#465565;font:600 10px inherit;cursor:pointer}
+.pvm-action:disabled{opacity:.35;cursor:not-allowed}
+.pvm-action.pvm-replace{position:relative;overflow:hidden;border-color:#d8c8a7;color:#8b7044}
+.pvm-replace input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pvm-action.pvm-delete{margin-right:auto;border-color:#efdadd;color:#a64f59}
+.pvm-empty{display:grid;justify-items:center;gap:8px;padding:35px 18px;border:1px dashed #dce2e7;border-radius:9px;background:#fafbfc;text-align:center}
+.pvm-empty>span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#edf0f3;color:#8e9aa5;font-size:19px}
+.pvm-empty strong{font-size:13px;color:#435161}
+.pvm-empty p{margin:0;color:#929ba4;font-size:11px}
+.pvm-status{min-height:18px;margin:0;color:#77818c;font-size:11px}
+@media(max-width:700px){.pvm-grid{grid-template-columns:1fr}.pvm-toolbar{align-items:stretch}.pvm-project-select{min-width:100%}.pvm-stats span{flex:1;text-align:center}.pvm-card-preview{height:185px}.pvm-upload-zone{padding:22px 12px}.pvm-library-heading{align-items:start}.pvm-card-actions{gap:5px}.pvm-action{padding-inline:8px}}
