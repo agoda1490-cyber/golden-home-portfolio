@@ -247,7 +247,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     if (undo.project) {
       const { error: projectError } = await supabase.from("projects").update({
         image_path: undo.project.image_path, video_path: undo.project.video_path,
-        thumbnail_path: undo.project.thumbnail_path, gallery_paths: undo.project.gallery_paths
+        thumbnail_path: undo.project.thumbnail_path, gallery_paths: undo.project.gallery_paths ?? []
       }).eq("id", projectId);
       if (projectError) { setStatus("تمت استعادة العنصر لكن تعذر استعادة مراجع المشروع."); await refresh(); return; }
     }
