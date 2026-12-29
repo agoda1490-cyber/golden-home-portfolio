@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { VisitorTracker } from "@/components/visitor-tracker";
 
 export const metadata: Metadata = {
   title: "Golden Home | تشطيبات وواجهات ولاندسكيب",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="ar" dir="rtl"><body>{children}</body></html>;
+  return <html lang="ar" dir="rtl"><body><VisitorTracker />{children}</body></html>;
 }
