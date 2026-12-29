@@ -93,13 +93,13 @@ export function MediaManager({projects}:{projects:Project[]}) {
  function selectFiles(list:FileList|null){
   if(!list)return;
   const picked=Array.from(list);
-  if(picked.length>40){setMessage("يمكن رفع 40 ملفًا في الدفعة الواحدة كحد أقصى.");return;}
+  if(files.length+picked.length>40){setMessage("يمكن رفع 40 ملفًا في الدفعة الواحدة كحد أقصى.");return;}
   for(const f of picked){
    if(IMAGE_TYPES[f.type]&&f.size<=MAX_IMAGE)continue;
    if(VIDEO_TYPES[f.type]&&f.size<=MAX_VIDEO)continue;
    setMessage("الصورة يجب أن تكون JPG أو PNG أو WebP حتى 20MB، والفيديو MP4 أو WebM أو MOV حتى 50MB.");return;
   }
-  setFiles(picked);setMessage("");
+  setFiles(previous=>[...previous,...picked]);setMessage("");
  }
  async function upload(){
   if(!selected||!files.length||busy)return;
@@ -192,7 +192,7 @@ export function MediaManager({projects}:{projects:Project[]}) {
  return <section className="media-manager folder-admin">
   <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
   <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{(["interior","exterior","landscape"] as const).map(category=>{const items=projects.filter(p=>p.category===category);return items.length?<optgroup key={category} label={category==="interior"?"التشطيبات الداخلية":category==="exterior"?"الواجهات المعمارية":"اللاندسكيب"}>{items.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>:null;})}</select></label>
-  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
+  {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>{selectFiles(e.target.files);e.currentTarget.value="";}}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
