@@ -60,7 +60,8 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   const [preview, setPreview] = useState<Media | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ item: Media; expires: number } | null>(null);
-  const controllers = useRef(new Map<string, AbortController>());\n  const restoredDeletes = useRef(new Set<string>());
+  const controllers = useRef(new Map<string, AbortController>());
+  const restoredDeletes = useRef(new Set<string>());
   const selected = projects.find(p => p.id === projectId);
   const ordered = useMemo(() => items.filter(x => x.media_type !== "poster").sort((a,b) => a.sort_order-b.sort_order), [items]);
   const visible = filter === "all" ? ordered : ordered.filter(x => x.media_type === filter);
@@ -155,7 +156,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   async function editMeta(item: Media, field: "title" | "alt_text") {
     const value = window.prompt(field === "title" ? "عنوان العنصر" : "النص البديل للصورة", item[field]);
     if (value === null) return;
-    const { error } = await supabase.from("project_media_assets").update({ [field]: value.slice(0, 180) }).eq("id", item.id);
+    const update = field === "title" ? { title: value.slice(0, 180) } : { alt_text: value.slice(0, 180) };\n    const { error } = await supabase.from("project_media_assets").update(update).eq("id", item.id);
     if (error) { setStatus("تعذر حفظ البيانات."); return; }
     setItems(old => old.map(x => x.id === item.id ? { ...x, [field]: value } : x)); setStatus("Saved");
   }
@@ -164,7 +165,10 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     const { error } = await supabase.from("project_media_assets").delete().eq("id", item.id);
     if (error) { setStatus("تعذر حذف العنصر."); return; }
     setItems(old => old.filter(x => x.id !== item.id)); setUndo({ item, expires: Date.now() + 7000 });
-    window.setTimeout(() => {\n      setUndo(current => current?.item.id === item.id ? null : current);\n      if (!restoredDeletes.current.has(item.id)) void supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);\n    }, 7000);
+    window.setTimeout(() => {
+      setUndo(current => current?.item.id === item.id ? null : current);
+      if (!restoredDeletes.current.has(item.id)) void supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);
+    }, 7000);
     setStatus("تم حذف العنصر من المكتبة. يمكنك التراجع خلال 7 ثوانٍ.");
   }
 
