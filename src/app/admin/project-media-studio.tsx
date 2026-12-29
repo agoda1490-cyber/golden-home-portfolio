@@ -156,7 +156,8 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   async function editMeta(item: Media, field: "title" | "alt_text") {
     const value = window.prompt(field === "title" ? "عنوان العنصر" : "النص البديل للصورة", item[field]);
     if (value === null) return;
-    const update = field === "title" ? { title: value.slice(0, 180) } : { alt_text: value.slice(0, 180) };\n    const { error } = await supabase.from("project_media_assets").update(update).eq("id", item.id);
+    const update = field === "title" ? { title: value.slice(0, 180) } : { alt_text: value.slice(0, 180) };
+    const { error } = await supabase.from("project_media_assets").update(update).eq("id", item.id);
     if (error) { setStatus("تعذر حفظ البيانات."); return; }
     setItems(old => old.map(x => x.id === item.id ? { ...x, [field]: value } : x)); setStatus("Saved");
   }
