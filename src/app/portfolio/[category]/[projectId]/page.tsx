@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { VideoFrameImage, VideoWithFramePoster } from "@/components/video-frame-poster";
+import { ProjectImageGallery } from "@/components/project-image-gallery";
 
 export const revalidate=0;
 const categories={interior:"التشطيبات الداخلية",exterior:"الواجهات المعمارية",landscape:"اللاندسكيب"} as const;
@@ -16,7 +17,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  if(!project)notFound();
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
- const isImagePath=(path:string)=>/\.(jpg|png|webp)$/i.test(path);
+ const isImagePath=(path:string)=>/\.(jpg|jpeg|png|webp)$/i.test(path);
  const posterByOrder=new Map(media.filter(a=>a.media_type==="poster"&&isImagePath(a.storage_path)).map(a=>[a.sort_order,a.url]));
  const firstPoster=media.find(a=>a.media_type==="poster"&&isImagePath(a.storage_path))?.url ?? (project.thumbnail_path&&isImagePath(project.thumbnail_path) ? publicUrl(project.thumbnail_path) : undefined);
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
@@ -31,7 +32,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
    <div className="project-detail-heading"><div className="section-kicker">GOLDEN HOME / PROJECT FILE</div><h1>{project.title}</h1><p>{project.description||"تفاصيل تنفيذ المشروع من Golden Home."}</p></div>
    {cover?<div className="project-detail-cover"><img src={cover} alt={`مشروع ${project.title}`} loading="eager" decoding="async"/><span>GOLDEN HOME · {categories[category]}</span></div>:videos[0]?.url?<div className="project-detail-cover"><VideoFrameImage videoSrc={videos[0].url} fallbackSrc={firstPoster} alt={`مشروع ${project.title}`}/><span>GOLDEN HOME · {categories[category]}</span></div>:null}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT GALLERY</div><h2>صور المشروع</h2></div><span>{allImages.length} صورة</span></div>
-   {allImages.length?<div className="project-detail-image-grid">{allImages.map((item,index)=><figure key={item.id}><img src={item.url} alt={item.alt} loading={index<4?"eager":"lazy"}/><figcaption>{item.title}</figcaption></figure>)}</div>:<p className="project-detail-empty">لم تتم إضافة صور لهذا المشروع بعد.</p>}
+   {allImages.length?<ProjectImageGallery images={allImages}/>:<p className="project-detail-empty">لم تتم إضافة صور لهذا المشروع بعد.</p>}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT FILMS</div><h2>فيديوهات المشروع</h2></div><span>{videos.length} فيديو</span></div>
    {videos.length?<div className="project-detail-video-grid">{videos.map(video=><article key={video.id}><VideoWithFramePoster src={video.url} poster={video.poster} title={video.title}/><h3>{video.title}</h3></article>)}</div>:<p className="project-detail-empty">لم تتم إضافة فيديوهات لهذا المشروع بعد.</p>}
   </section>
