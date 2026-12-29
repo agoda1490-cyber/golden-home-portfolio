@@ -10,6 +10,12 @@ const MAX_VIDEO_SIZE=500*1024*1024;
 const MAX_IMAGE_SIZE=25*1024*1024;
 const VIDEO_TYPES:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const IMAGE_TYPES:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+function withUploadTimeout<T>(promise:Promise<T>,label:string,timeoutMs=600000):Promise<T>{
+ return new Promise<T>((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error(`استغرق رفع ${label} وقتًا أطول من المتوقع. تحقق من الاتصال وحاول مرة أخرى.`)),timeoutMs);
+  promise.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+ });
+}
 async function compressImage(file:File):Promise<Blob>{
  const bitmap=await createImageBitmap(file);
  try{
@@ -63,7 +69,7 @@ export function ProjectForm(){
         const optimized=await compressImage(file);
         const path=`${user.id}/${crypto.randomUUID()}.webp`;
         setMessage(`جارٍ رفع الصورة ${i+1} من ${images.length} (${(optimized.size/1024/1024).toFixed(1)} ميجابايت بعد الضغط)...`);
-        const {error}=await supabase.storage.from("project-media").upload(path,optimized,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+        const {error}=await withUploadTimeout(supabase.storage.from("project-media").upload(path,optimized,{contentType:"image/webp",cacheControl:"31536000",upsert:false}),"الصورة");
         if(error)throw new Error(`تعذر رفع الصورة: ${error.message}`);
         uploaded.push(path);imagePaths.push(path);
       }
