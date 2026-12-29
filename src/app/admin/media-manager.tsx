@@ -156,24 +156,46 @@ export function MediaManager({projects}:{projects:Project[]}) {
  }
  async function remove(asset:Asset){
   if(busy)return;
+  const paired=asset.media_type==="video"?current.filter(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order):[];
+  const targets=[asset,...paired];
   setBusy(true);setMessage("");
   try{
-   const {error}=await supabase.from("project_media_assets").delete().eq("id",asset.id);
+   const ids=targets.map(item=>item.id);
+   const {error}=await supabase.from("project_media_assets").delete().in("id",ids);
    if(error)throw error;
-   const {error:storageError}=await supabase.storage.from("project-media").remove([asset.storage_path]);
+   const {error:storageError}=await supabase.storage.from("project-media").remove(targets.map(item=>item.storage_path));
    if(storageError)throw storageError;
-   setAssets(a=>a.filter(x=>x.id!==asset.id));setMessage("تم حذف الملف من المشروع.");
+   setAssets(a=>a.filter(x=>!ids.includes(x.id)));setMessage(asset.media_type==="video"?"تم حذف الفيديو والغلاف المرتبط به.":"تم حذف الملف من المشروع.");
   }catch(e){setMessage(e instanceof Error?e.message:"تعذر حذف الملف.");}
+  finally{setBusy(false);}
+ }
+ async function move(asset:Asset,direction:-1|1){
+  if(busy)return;
+  const ordered=current.filter(item=>item.media_type!=="poster");
+  const index=ordered.findIndex(item=>item.id===asset.id),target=index+direction;
+  if(index<0||target<0||target>=ordered.length)return;
+  const next=[...ordered];[next[index],next[target]]=[next[target],next[index]];
+  const pairedOrder=(item:Asset)=>current.filter(x=>x.id===item.id||(item.media_type==="video"&&x.media_type==="poster"&&x.sort_order===item.sort_order));
+  const updates=next.flatMap((item,position)=>pairedOrder(item).map(pair=>({id:pair.id,sort_order:position})));
+  setBusy(true);setMessage("جارٍ حفظ ترتيب ملفات المشروع...");
+  try{
+   for(const update of updates){
+    const {error}=await supabase.from("project_media_assets").update({sort_order:update.sort_order}).eq("id",update.id);
+    if(error)throw error;
+   }
+   setAssets(old=>old.map(item=>{const update=updates.find(x=>x.id===item.id);return update?{...item,sort_order:update.sort_order}:item;}));
+   setMessage("تم تحديث ترتيب الصور والفيديوهات.");
+  }catch(e){setMessage(e instanceof Error?e.message:"تعذر حفظ الترتيب.");await refresh();}
   finally{setBusy(false);}
  }
  return <section className="media-manager folder-admin">
   <div className="media-manager-heading"><div><h3>محتويات مجلد المشروع</h3><p>أضف صورًا وفيديوهات؛ وسيتم استخراج غلاف تلقائي من كل فيديو وإظهاره من نفس المقطع.</p></div><span className="media-count">{current.length} ملف</span></div>
-  <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+  <label>اختر المشروع<select value={projectId} onChange={e=>{setProjectId(e.target.value);setFiles([]);setMessage("");}}><option value="">اختر مشروعًا</option>{(["interior","exterior","landscape"] as const).map(category=>{const items=projects.filter(p=>p.category===category);return items.length?<optgroup key={category} label={category==="interior"?"التشطيبات الداخلية":category==="exterior"?"الواجهات المعمارية":"اللاندسكيب"}>{items.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>:null;})}</select></label>
   {selected?<><label className="media-dropzone"><span className="media-drop-icon">＋</span><strong>اختر صورًا أو فيديوهات لإضافتها إلى {selected.title}</strong><small>صور JPG / PNG / WebP حتى 20MB · فيديو MP4 / WebM / MOV حتى 50MB</small><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple onChange={e=>selectFiles(e.target.files)}/></label>
   {files.length?<div className="folder-file-list"><strong>الملفات المختارة ({files.length})</strong>{files.map((f,i)=><span key={i}>{f.type.startsWith("video/")?"▶":"▧"} {f.name}</span>)}</div>:null}
   {busy?<progress max="100" value={progress}/>:null}
   <button className="button" type="button" disabled={busy||!files.length} onClick={upload}>{busy?"جارٍ الرفع والحفظ...":"إضافة الملفات إلى المشروع"}</button>
-  <div className="folder-assets-grid">{current.filter(asset=>asset.media_type!=="poster").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;const poster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);const posterUrl=poster?supabase.storage.from("project-media").getPublicUrl(poster.storage_path).data.publicUrl:undefined;return <article className="folder-asset" key={asset.id}>{asset.media_type==="image"?<img src={url} alt={asset.title}/>:<video src={url} poster={posterUrl} controls playsInline preload="metadata"/>}<div><strong>{asset.media_type==="video"?"فيديو":"صورة"}</strong><button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></div></article>;})}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
+  <div className="folder-assets-grid">{current.filter(asset=>asset.media_type!=="poster").map(asset=>{const url=supabase.storage.from("project-media").getPublicUrl(asset.storage_path).data.publicUrl;const poster=current.find(item=>item.media_type==="poster"&&item.sort_order===asset.sort_order);const posterUrl=poster?supabase.storage.from("project-media").getPublicUrl(poster.storage_path).data.publicUrl:undefined;return <article className="folder-asset" key={asset.id}>{asset.media_type==="image"?<img src={url} alt={asset.title}/>:<video src={url} poster={posterUrl} controls playsInline preload="metadata"/>}<div className="folder-asset-actions"><strong>{asset.media_type==="video"?"فيديو":"صورة"}</strong><span><button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type!=="poster")[0]?.id===asset.id} onClick={()=>move(asset,-1)} aria-label="تحريك لأعلى">↑</button> <button type="button" className="button button-secondary" disabled={busy||current.filter(a=>a.media_type!=="poster").at(-1)?.id===asset.id} onClick={()=>move(asset,1)} aria-label="تحريك لأسفل">↓</button> <button type="button" className="button button-danger" disabled={busy} onClick={()=>remove(asset)}>حذف</button></span></div></article>;})}</div></>:<p className="muted">اختر مشروعًا لعرض ملفاته وإدارتها.</p>}
   <p role="status" aria-live="polite">{message}</p>
  </section>;
 }
