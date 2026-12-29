@@ -68,9 +68,44 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   const url = useCallback((path: string) => supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl, [supabase]);
   const refresh = useCallback(async () => {
     if (!projectId) { setItems([]); return; }
-    const { data, error } = await supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order,is_cover,duration_seconds,mime_type,file_size,poster_path").eq("project_id", projectId).order("sort_order");
-    if (error) { setStatus("تعذر تحميل المكتبة"); return; }
-    setItems((data ?? []) as Media[]);
+    const [{ data: project, error: projectError }, { data: existing, error }] = await Promise.all([
+      supabase.from("projects").select("id,title,image_path,gallery_paths,video_path,thumbnail_path").eq("id", projectId).maybeSingle(),
+      supabase.from("project_media_assets").select("id,project_id,storage_path,media_type,title,alt_text,sort_order,is_cover,duration_seconds,mime_type,file_size,poster_path").eq("project_id", projectId).order("sort_order")
+    ]);
+    if (error || projectError) { setStatus("تعذر تحميل مكتبة المشروع"); return; }
+    if (!project) { setItems([]); return; }
+
+    // Import legacy project references into the unified media library, without duplicating paths.
+    const known = new Set((existing ?? []).map(item => item.storage_path));
+    const legacy: Array<{ path: string; type: Media["media_type"]; title: string }> = [];
+    if (project.image_path) legacy.push({ path: project.image_path, type: "image", title: project.title + " - الصورة الرئيسية" });
+    for (const path of project.gallery_paths ?? []) legacy.push({ path, type: "image", title: project.title + " - صورة من المعرض" });
+    if (project.video_path) legacy.push({ path: project.video_path, type: "video", title: project.title + " - فيديو المشروع" });
+    if (project.thumbnail_path) legacy.push({ path: project.thumbnail_path, type: "poster", title: project.title + " - غلاف الفيديو" });
+    const missing = legacy.filter(item => !known.has(item.path));
+    if (missing.length) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const start = Math.max(-1, ...(existing ?? []).map(item => item.sort_order)) + 1;
+        const rows = missing.map((item, index) => ({
+          project_id: projectId, owner_id: user.id, storage_path: item.path, media_type: item.type,
+          title: item.title, alt_text: item.type === "image" ? project.title : "",
+          sort_order: start + index, is_cover: item.type === "image" && item.path === project.image_path,
+          mime_type: item.type === "video" ? (item.path.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4") :
+            item.type === "poster" ? (item.path.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg") :
+            (item.path.toLowerCase().endsWith(".png") ? "image/png" : item.path.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg"),
+          poster_path: null
+        }));
+        const { error: importError } = await supabase.from("project_media_assets").insert(rows);
+        if (importError) { setStatus("تعذر ربط بعض ملفات المشروع بالاستوديو."); }
+      }
+    }
+    const { data: synced, error: syncError } = await supabase.from("project_media_assets")
+      .select("id,project_id,storage_path,media_type,title,alt_text,sort_order,is_cover,duration_seconds,mime_type,file_size,poster_path")
+      .eq("project_id", projectId).order("sort_order");
+    if (syncError) { setStatus("تعذر تحميل المكتبة"); return; }
+    setItems((synced ?? []) as Media[]);
+    setStatus(missing.length ? "تمت مزامنة ملفات المشروع مع الاستوديو." : "Saved");
   }, [projectId, supabase]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => () => { controllers.current.forEach(c => c.abort()); }, []);
@@ -236,8 +271,23 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       } else {
         const { error } = await supabase.storage.from("project-media").upload(newPath, body, { contentType: mime, cacheControl: "31536000" }); if (error) throw error;
       }
+      const { data: project, error: projectReadError } = await supabase.from("projects")
+        .select("image_path,gallery_paths,video_path,thumbnail_path").eq("id", projectId).single();
+      if (projectReadError || !project) throw new Error("تعذر قراءة مراجع المشروع قبل الاستبدال.");
       const { error } = await supabase.from("project_media_assets").update({ storage_path: newPath, title: file.name.replace(/\.[^.]+$/, ""), mime_type: mime, file_size: body.size, width, height, poster_path: posterPath }).eq("id", item.id);
       if (error) throw error;
+      const patch: { image_path?: string | null; gallery_paths?: string[]; video_path?: string | null; thumbnail_path?: string | null } = {};
+      if (project.image_path === item.storage_path) patch.image_path = newPath;
+      if ((project.gallery_paths ?? []).includes(item.storage_path)) patch.gallery_paths = (project.gallery_paths ?? []).map((path: string) => path === item.storage_path ? newPath! : path);
+      if (project.video_path === item.storage_path) { patch.video_path = newPath; patch.thumbnail_path = posterPath; }
+      if (project.thumbnail_path === item.storage_path) patch.thumbnail_path = newPath;
+      if (Object.keys(patch).length) {
+        const { error: refError } = await supabase.from("projects").update(patch).eq("id", projectId);
+        if (refError) {
+          await supabase.from("project_media_assets").update({ storage_path: item.storage_path, poster_path: item.poster_path }).eq("id", item.id);
+          throw new Error("تعذر تحديث صفحة المشروع؛ تم إلغاء الاستبدال.");
+        }
+      }
       await supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);
       await refresh(); setStatus("تم الاستبدال مع الاحتفاظ بمكان العنصر.");
     } catch (error) { if (newPath) await supabase.storage.from("project-media").remove([newPath]); if (posterPath) await supabase.storage.from("project-media").remove([posterPath]); setStatus(error instanceof Error ? error.message : "فشل الاستبدال."); }
