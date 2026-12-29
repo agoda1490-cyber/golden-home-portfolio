@@ -60,7 +60,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
   const [preview, setPreview] = useState<Media | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ item: Media; expires: number } | null>(null);
-  const controllers = useRef(new Map<string, AbortController>());
+  const controllers = useRef(new Map<string, AbortController>());\n  const restoredDeletes = useRef(new Set<string>());
   const selected = projects.find(p => p.id === projectId);
   const ordered = useMemo(() => items.filter(x => x.media_type !== "poster").sort((a,b) => a.sort_order-b.sort_order), [items]);
   const visible = filter === "all" ? ordered : ordered.filter(x => x.media_type === filter);
@@ -160,7 +160,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     const { error } = await supabase.from("project_media_assets").delete().eq("id", item.id);
     if (error) { setStatus("تعذر حذف العنصر."); return; }
     setItems(old => old.filter(x => x.id !== item.id)); setUndo({ item, expires: Date.now() + 7000 });
-    window.setTimeout(() => setUndo(current => current?.item.id === item.id ? null : current), 7000);
+    window.setTimeout(() => {\n      setUndo(current => current?.item.id === item.id ? null : current);\n      if (!restoredDeletes.current.has(item.id)) void supabase.storage.from("project-media").remove([item.storage_path, ...(item.poster_path ? [item.poster_path] : [])]);\n    }, 7000);
     setStatus("تم حذف العنصر من المكتبة. يمكنك التراجع خلال 7 ثوانٍ.");
   }
 
@@ -172,7 +172,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
       storage_path: item.storage_path, media_type: item.media_type, title: item.title, alt_text: item.alt_text, sort_order: item.sort_order,
       is_cover: item.is_cover, duration_seconds: item.duration_seconds, mime_type: item.mime_type, file_size: item.file_size, poster_path: item.poster_path
     });
-    if (error) { setStatus("انتهت مهلة التراجع أو تعذر استعادة العنصر."); return; }
+    if (error) { restoredDeletes.current.delete(item.id); setStatus("انتهت مهلة التراجع أو تعذر استعادة العنصر."); return; }
     setUndo(null); await refresh(); setStatus("تم التراجع عن الحذف.");
   }
 
@@ -201,7 +201,7 @@ export function ProjectMediaStudio({ projects }: { projects: Project[] }) {
     finally { setSaving(false); }
   }
 
-  return <section className="project-media-studio" aria-label="Project Media Studio">
+  return <section className="project-media-studio" aria-label="Project Media Studio" onDragOver={e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={e => { if (Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); addFiles(e.dataTransfer.files); } }}>
     <header className="pms-toolbar">
       <label>المشروع<select value={projectId} onChange={e => { setProjectId(e.target.value); setQueue([]); }}><option value="">اختر المشروع</option>{projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
       <div className="pms-count">{ordered.length} عنصر · {ordered.filter(x => x.media_type === "image").length} صور · {ordered.filter(x => x.media_type === "video").length} فيديو</div>
