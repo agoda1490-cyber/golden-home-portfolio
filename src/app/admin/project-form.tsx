@@ -38,11 +38,17 @@ export function ProjectForm(){
       let videoPath:string|null=null;let thumbnailPath:string|null=null;
       if(video instanceof File&&video.size>0){
         setMessage("جارٍ تجهيز صورة معاينة الفيديو...");
-        const poster=await extractVideoPoster(video);
-        thumbnailPath=`${user.id}/${crypto.randomUUID()}.webp`;
-        const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
-        if(posterError)throw new Error(`تعذر رفع صورة المعاينة: ${posterError.message}`);
-        uploaded.push(thumbnailPath);
+        try {
+          const poster=await extractVideoPoster(video);
+          thumbnailPath=`${user.id}/${crypto.randomUUID()}.webp`;
+          const {error:posterError}=await supabase.storage.from("project-media").upload(thumbnailPath,poster,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
+          if(posterError)throw new Error(posterError.message);
+          uploaded.push(thumbnailPath);
+        } catch (posterError) {
+          if (!imagePaths[0]) throw new Error("تعذر تجهيز غلاف الفيديو. أضف صورة للمشروع ثم حاول مرة أخرى.");
+          thumbnailPath=imagePaths[0];
+          setMessage("تعذر استخراج غلاف الفيديو؛ سيتم استخدام أول صورة للمشروع كغلاف مؤقت...");
+        }
         setMessage("جارٍ رفع الفيديو...");
         videoPath=`${user.id}/${crypto.randomUUID()}.${VIDEO_TYPES[video.type]}`;
         const {error}=await supabase.storage.from("project-media").upload(videoPath,video,{contentType:video.type,upsert:false});
