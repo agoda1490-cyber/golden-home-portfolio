@@ -21,8 +21,10 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  const posterByOrder=new Map(media.filter(a=>a.media_type==="poster"&&isImagePath(a.storage_path)).map(a=>[a.sort_order,a.url]));
  const firstPoster=media.find(a=>a.media_type==="poster"&&isImagePath(a.storage_path))?.url ?? (project.thumbnail_path&&isImagePath(project.thumbnail_path) ? publicUrl(project.thumbnail_path) : undefined);
  const images=[...(project.image_path?[project.image_path]:[]),...(project.gallery_paths??[])].map((path,index)=>({id:`legacy-image-${index}`,url:publicUrl(path),title:project.title,alt:project.title}));
- const videos=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:firstPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:firstPoster}]:[]),...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:posterByOrder.get(a.sort_order)||firstPoster}))];
- const allImages=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
+ const videoCandidates=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:firstPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:firstPoster}]:[]),...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:posterByOrder.get(a.sort_order)||firstPoster}))];
+ const videos=[...new Map(videoCandidates.map(video=>[video.url,video])).values()];
+ const imageCandidates=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
+ const allImages=[...new Map(imageCandidates.map(image=>[image.url,image])).values()];
  const cover=project.image_path?publicUrl(project.image_path):allImages[0]?.url;
  const company=settings??{service_areas:"القاهرة والجيزة",phone:"01092121548",whatsapp_url:"https://wa.me/201092121548"};
  return <main>
