@@ -29,7 +29,7 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: { is_admin: { Args: Record<string, never>; Returns: boolean }; gh_visitor_heartbeat: { Args: { p_visitor_id: string }; Returns: undefined }; gh_active_visitors: { Args: Record<string, never>; Returns: number } };
+    Functions: { is_admin: { Args: Record<string, never>; Returns: boolean }; gh_visitor_heartbeat: { Args: { p_visitor_id: string }; Returns: undefined }; gh_active_visitors: { Args: Record<string, never>; Returns: number }; gh_total_visitors: { Args: Record<string, never>; Returns: number } };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
