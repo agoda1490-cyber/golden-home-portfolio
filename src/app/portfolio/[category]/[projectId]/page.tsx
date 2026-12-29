@@ -30,7 +30,7 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  return <main>
   <header className="topbar container"><Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><nav className="nav-links"><Link href="/#services">خدماتنا</Link><Link href="/#designs">أفكار التصميم</Link><Link href="/#about">عن الشركة</Link></nav><Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span className="cta-arrow">→</span></Link></header>
   <section className="project-detail container">
-   <Link className="text-link" href={`/portfolio/${category}`}>← العودة إلى {categories[category]}</Link>
+   <Link className="back-link" href={`/portfolio/${category}`}>← العودة إلى {categories[category]}</Link>
    <div className="project-detail-heading"><div className="section-kicker">GOLDEN HOME / PROJECT FILE</div><h1>{project.title}</h1><p>{project.description||"تفاصيل تنفيذ المشروع من Golden Home."}</p></div>
    {cover?<div className="project-detail-cover"><img src={cover} alt={`مشروع ${project.title}`} loading="eager" decoding="async"/><span>GOLDEN HOME · {categories[category]}</span></div>:videos[0]?.url?<div className="project-detail-cover"><VideoFrameImage videoSrc={videos[0].url} fallbackSrc={firstPoster} alt={`مشروع ${project.title}`}/><span>GOLDEN HOME · {categories[category]}</span></div>:null}
    <div className="project-detail-section-head"><div><div className="section-kicker">PROJECT GALLERY</div><h2>صور المشروع</h2></div><span>{allImages.length} صورة</span></div>
