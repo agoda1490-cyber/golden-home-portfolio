@@ -24,8 +24,11 @@ export default async function ProjectFolderPage({params}:{params:Promise<{catego
  const videoCandidates=[...(project.video_path?[{id:"legacy-video",url:publicUrl(project.video_path),title:"فيديو المشروع",poster:firstPoster}]:[]),...(project.video_url?[{id:"legacy-video-url",url:project.video_url,title:"فيديو المشروع",poster:firstPoster}]:[]),...media.filter(a=>a.media_type==="video").map(a=>({id:a.id,url:a.url,title:a.title||"فيديو المشروع",poster:a.poster_path ? publicUrl(a.poster_path) : posterByOrder.get(a.sort_order)||firstPoster}))];
  const videos=[...new Map(videoCandidates.map(video=>[video.url,video])).values()];
  const imageCandidates=[...images,...media.filter(a=>a.media_type==="image").map(a=>({id:a.id,url:a.url,title:a.title||project.title,alt:a.alt_text||a.title||project.title}))];
- const allImages=[...new Map(imageCandidates.map(image=>[image.url,image])).values()];
- const cover=project.image_path?publicUrl(project.image_path):allImages[0]?.url;
+ const uniqueImages=[...new Map(imageCandidates.map(image=>[image.url,image])).values()];
+ // The main cover is rendered above the gallery; keep it out of the gallery even
+ // when the same storage path also exists in gallery_paths or media assets.
+ const cover=project.image_path?publicUrl(project.image_path):uniqueImages[0]?.url;
+ const allImages=uniqueImages.filter(image=>image.url!==cover);
  const company=settings??{service_areas:"القاهرة والجيزة",phone:"01092121548",whatsapp_url:"https://wa.me/201092121548"};
  return <main>
   <header className="topbar container"><Link className="brand" href="/" aria-label="Golden Home"><span className="brand-mark">G</span><span>GOLDEN <b>HOME</b><small>FINISHING & DESIGN</small></span></Link><nav className="nav-links"><Link href="/#services">خدماتنا</Link><Link href="/#designs">أفكار التصميم</Link><Link href="/#about">عن الشركة</Link></nav><Link className="nav-cta" href={company.whatsapp_url} target="_blank">اطلب استشارتك <span className="cta-arrow">→</span></Link></header>
