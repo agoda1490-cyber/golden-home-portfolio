@@ -452,3 +452,54 @@
 .lead-form button .cta-arrow svg{width:18px;height:18px}
 .lead-form small{color:#89919a;font-size:10px;line-height:1.8}
 @media(max-width:760px){.why-section{padding:65px 0}.why-grid{grid-template-columns:1fr;gap:10px}.why-grid article{min-height:0;padding:19px}.why-grid h3{margin-top:10px}.lead-section{padding:65px 0}.lead-layout{grid-template-columns:1fr;gap:28px}.lead-form{padding:19px}.lead-layout>div:first-child>p{font-size:13px}}
+
+
+/* Persistent WhatsApp shortcut across all site routes */
+.floating-whatsapp{
+  position:fixed;
+  right:max(22px,env(safe-area-inset-right));
+  bottom:max(22px,env(safe-area-inset-bottom));
+  z-index:10000;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  width:60px;
+  height:60px;
+  border:2px solid #ffffff;
+  border-radius:999px;
+  background:#20bd5a;
+  color:#fff;
+  box-shadow:0 7px 24px #10251c45,0 0 0 1px #168c43;
+  transition:width .25s ease,transform .25s ease,background .25s ease,box-shadow .25s ease;
+  animation:whatsapp-float-pulse 2.8s ease-in-out infinite;
+}
+.floating-whatsapp svg{display:block;width:32px;height:32px;fill:currentColor;flex:none}
+.floating-whatsapp span{
+  max-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  opacity:0;
+  font-size:13px;
+  font-weight:600;
+  transition:max-width .25s ease,opacity .2s ease;
+}
+.floating-whatsapp:hover,.floating-whatsapp:focus-visible{
+  width:156px;
+  background:#159b49;
+  transform:translateY(-3px);
+  box-shadow:0 10px 28px #10251c55,0 0 0 3px #20bd5a33;
+}
+.floating-whatsapp:hover span,.floating-whatsapp:focus-visible span{max-width:90px;opacity:1}
+.floating-whatsapp:focus-visible{outline:3px solid #c5a36a;outline-offset:4px}
+@keyframes whatsapp-float-pulse{
+  0%,100%{box-shadow:0 7px 24px #10251c45,0 0 0 1px #168c43}
+  50%{box-shadow:0 7px 24px #10251c45,0 0 0 7px #20bd5a20}
+}
+@media(max-width:600px){
+  .floating-whatsapp{right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:56px;height:56px}
+  .floating-whatsapp svg{width:30px;height:30px}
+  .floating-whatsapp:hover,.floating-whatsapp:focus-visible{width:56px}
+  .floating-whatsapp:hover span,.floating-whatsapp:focus-visible span{max-width:0;opacity:0}
+}
+@media(prefers-reduced-motion:reduce){.floating-whatsapp{animation:none;transition:none}}
