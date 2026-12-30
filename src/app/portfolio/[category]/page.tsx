@@ -9,6 +9,14 @@ const categories={
  landscape:{number:"03",title:"اللاندسكيب",description:"تنسيق مساحات خارجية متوازنة تحول المساحات المفتوحة إلى تجربة أجمل."}
 } as const;
 type Category=keyof typeof categories;
+
+// Pre-render the three public service categories so card navigation is served as static HTML/RSC.
+export const dynamic = "force-static";
+export const dynamicParams = false;
+export const revalidate = 15;
+export function generateStaticParams() {
+ return Object.keys(categories).map((category) => ({ category }));
+}
 export async function generateMetadata({params}:{params:Promise<{category:string}>}) {
  const {category:raw}=await params;
  if(!(raw in categories)) return {title:"معرض الأعمال"};
