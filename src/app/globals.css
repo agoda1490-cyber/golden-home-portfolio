@@ -510,9 +510,3 @@
 /* Keep the floating WhatsApp shortcut vertically centered on every screen */
 .floating-whatsapp{top:50%;bottom:auto;transform:translateY(-50%)}
 .floating-whatsapp:hover,.floating-whatsapp:focus-visible{transform:translateY(-50%) scale(1.03)}
-
-
-/* Place the WhatsApp shortcut in the lower third of the screen */
-.floating-whatsapp{top:66.6667%;bottom:auto;transform:translateY(-66.6667%)}
-.floating-whatsapp:hover,.floating-whatsapp:focus-visible{transform:translateY(calc(-66.6667% - 3px))}
-@media(max-width:600px){.floating-whatsapp{top:66.6667%;bottom:auto;transform:translateY(-66.6667%)}.floating-whatsapp:hover,.floating-whatsapp:focus-visible{transform:translateY(-66.6667%)}}
