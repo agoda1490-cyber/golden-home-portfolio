@@ -516,3 +516,12 @@
 .floating-whatsapp{top:auto;bottom:24px;transform:none}
 .floating-whatsapp:hover,.floating-whatsapp:focus-visible{transform:translateY(-3px)}
 @media(max-width:600px){.floating-whatsapp{top:auto;bottom:max(16px,env(safe-area-inset-bottom));transform:none}.floating-whatsapp:hover,.floating-whatsapp:focus-visible{transform:none}}
+
+
+/* Make the project's main cover open in the same full-screen image viewer */
+.project-cover-open-button{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in;text-align:inherit}
+.project-cover-open-button img{display:block;width:100%;height:100%;object-fit:cover}
+.project-cover-open-button:focus-visible{outline:3px solid var(--gold);outline-offset:-5px}
+.project-cover-open-hint{position:absolute;left:18px;bottom:18px;padding:9px 13px;background:#142235d9;color:#fff;font-size:12px;opacity:0;transform:translateY(5px);transition:opacity .2s ease,transform .2s ease}
+.project-cover-open-button:hover .project-cover-open-hint,.project-cover-open-button:focus-visible .project-cover-open-hint{opacity:1;transform:translateY(0)}
+@media(max-width:600px){.project-cover-open-hint{opacity:1;transform:none;left:10px;bottom:10px;font-size:11px}}
