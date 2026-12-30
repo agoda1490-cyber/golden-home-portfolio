@@ -95,3 +95,16 @@ GitHub, Supabase CLI, PostgreSQL client tools and these Node scripts are free/op
 This pack exports public application data and Storage objects. Auth credentials and sessions are intentionally excluded; accounts require secure recreation/reset. Payment provider data, balances, subscriptions, invoices and webhook secrets are not in this repository/export unless an integration is later added. Any paid provider migration or account-level payment action requires the account owner.
 
 This is a recovery toolkit, not yet a certified zero-loss backup: run a real backup, verify its files and restore test, and resolve the migration-history mismatch and missing dependency lockfile before declaring disaster recovery ready.
+
+
+## 9. Source project inventory captured during preparation
+
+The connected production database was inspected read-only. At inspection time it contained:
+- 5 public tables, all with RLS enabled: projects (4 rows), profiles (1), site_settings (1), project_media_assets (16), and site_visitors_presence (0).
+- 34 objects in the project-media Storage bucket.
+- Storage RLS policies for public read and authenticated owner insert/update/delete.
+- The project media metadata table is named project_media_assets (not project_media); the manifest script uses the actual schema and preserves both storage_path and poster_path references.
+
+The SECURITY DEFINER audit found is_admin and handle_new_user pinned to an empty search_path, but gh_visitor_heartbeat, gh_active_visitors and gh_total_visitors currently use search_path=public (and the database also reports an rls_auto_enable function with pg_catalog/pg_temp). Do not claim the SECURITY DEFINER search-path requirement is fully satisfied until each application-owned function is reviewed and safely hardened in a separate migration. The verification SQL surfaces these settings for review.
+
+These are live inventory observations, not a completed backup: no production dump or Storage download was run in this preparation session, and no independent restore drill has been completed.
