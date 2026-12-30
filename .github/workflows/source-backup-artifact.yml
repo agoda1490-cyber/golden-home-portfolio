@@ -1,0 +1,33 @@
+name: Build Golden Home source backup
+on:
+  push:
+    branches:
+      - ops/backup-source-artifact
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create source archive without media binaries
+        run: |
+          mkdir -p dist
+          git archive --format=tar HEAD | gzip -9 > dist/Golden_Home_Source.tar.gz
+          cat > dist/README_AR.txt <<'EOF'
+          نسخة مصدر Golden Home من GitHub.
+          تتضمن ملفات المصدر وملفات الإعداد وملفات migrations الموجودة في المستودع.
+          لا تتضمن ملفات وسائط Supabase الثنائية أو أسرار البيئة أو بيانات Auth.
+          استعادة قاعدة الإنتاج تحتاج ملف تصدير منفصلًا.
+          EOF
+          cd dist
+          zip -9 Golden_Home_Source_Backup.zip Golden_Home_Source.tar.gz README_AR.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-home-source-backup
+          path: dist/Golden_Home_Source_Backup.zip
+          retention-days: 30
