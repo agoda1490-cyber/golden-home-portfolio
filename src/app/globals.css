@@ -525,3 +525,10 @@
 .project-cover-open-hint{position:absolute;left:18px;bottom:18px;padding:9px 13px;background:#142235d9;color:#fff;font-size:12px;opacity:0;transform:translateY(5px);transition:opacity .2s ease,transform .2s ease}
 .project-cover-open-button:hover .project-cover-open-hint,.project-cover-open-button:focus-visible .project-cover-open-hint{opacity:1;transform:translateY(0)}
 @media(max-width:600px){.project-cover-open-hint{opacity:1;transform:none;left:10px;bottom:10px;font-size:11px}}
+
+
+/* Add a clear Arabic label beside the existing service arrow */
+.service-enter{width:auto;min-width:174px;height:44px;padding:0 14px;gap:10px;white-space:nowrap}
+.service-enter-label{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:12px;font-weight:600;line-height:1}
+.service-enter-icon{flex:0 0 21px;width:21px;height:21px}
+@media(max-width:600px){.service-enter{width:auto;min-width:164px;height:42px;margin-top:18px;padding-inline:12px}.service-enter-label{font-size:11px}}
