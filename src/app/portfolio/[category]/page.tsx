@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient, getCachedCategoryData } from "@/lib/supabase/server";
 import { VideoFrameImage } from "@/components/video-frame-poster";
 
-export const revalidate=0;
 const categories={
  interior:{number:"01",title:"التشطيبات الداخلية",description:"تصميم وتنفيذ مساحات داخلية تجمع بين الراحة والفخامة وجودة التفاصيل."},
  exterior:{number:"02",title:"الواجهات المعمارية",description:"واجهات عصرية بخامات مدروسة وتفاصيل معمارية تمنح المبنى حضورًا مميزًا."},
@@ -23,14 +22,8 @@ export async function generateMetadata({params}:{params:Promise<{category:string
 }
 export default async function PortfolioCategoryPage({params}:{params:Promise<{category:string}>}){
  const {category:raw}=await params;if(!(raw in categories))notFound();const category=raw as Category;const service=categories[category];
- const supabase=await createClient();
- const [{data:settings},{data:projects,error}]=await Promise.all([
-  supabase.from("site_settings").select("company_name,service_areas,phone,whatsapp_url").eq("id",1).maybeSingle(),
-  supabase.from("projects").select("id,title,category,description,image_path,gallery_paths,thumbnail_path,video_path,published,created_at").eq("published",true).eq("category",category).order("created_at",{ascending:false})
- ]);
- if(error)throw new Error("تعذر تحميل مشروعات القسم.");
- const ids=(projects??[]).map(p=>p.id);
- const {data:assets}=ids.length?await supabase.from("project_media_assets").select("project_id,storage_path,media_type,sort_order").in("project_id",ids).eq("media_type","poster").like("storage_path","%.webp"): {data:[] as {project_id:string;storage_path:string;media_type:string;sort_order:number}[]};
+ const supabase=createPublicReadClient();
+ const {settings,projects,assets}=await getCachedCategoryData(category);
  const posterByProject=new Map<string,string>();for(const a of assets??[])if(!posterByProject.has(a.project_id))posterByProject.set(a.project_id,a.storage_path);for(const project of projects??[])if(project.thumbnail_path?.toLowerCase().endsWith(".webp")&&!posterByProject.has(project.id))posterByProject.set(project.id,project.thumbnail_path);
  const company=settings??{company_name:"Golden Home",service_areas:"القاهرة والجيزة",phone:"01092121548",whatsapp_url:"https://wa.me/201092121548"};
  const url=(path:string|null|undefined)=>path?supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl:null;

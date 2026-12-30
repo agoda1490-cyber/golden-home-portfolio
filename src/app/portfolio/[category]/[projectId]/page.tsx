@@ -1,19 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient, getCachedProjectData } from "@/lib/supabase/server";
 import { VideoFrameImage, VideoWithFramePoster } from "@/components/video-frame-poster";
 import { ProjectCoverImage, ProjectImageGallery } from "@/components/project-image-gallery";
 
-export const revalidate=0;
 const categories={interior:"التشطيبات الداخلية",exterior:"الواجهات المعمارية",landscape:"اللاندسكيب"} as const;
 type Category=keyof typeof categories;
 export default async function ProjectFolderPage({params}:{params:Promise<{category:string;projectId:string}>}){
- const {category:raw,projectId}=await params;if(!(raw in categories))notFound();const category=raw as Category;const supabase=await createClient();
- const [{data:project},{data:assets},{data:settings}]=await Promise.all([
-  supabase.from("projects").select("id,title,category,description,image_path,gallery_paths,thumbnail_path,video_path,video_url,published").eq("id",projectId).eq("category",category).eq("published",true).maybeSingle(),
-  supabase.from("project_media_assets").select("id,storage_path,media_type,title,alt_text,sort_order,poster_path").eq("project_id",projectId).order("sort_order",{ascending:true}),
-  supabase.from("site_settings").select("service_areas,phone,whatsapp_url").eq("id",1).maybeSingle()
- ]);
+ const {category:raw,projectId}=await params;if(!(raw in categories))notFound();const category=raw as Category;const supabase=createPublicReadClient();
+ const {project,assets,settings}=await getCachedProjectData(category,projectId);
  if(!project)notFound();
  const publicUrl=(path:string)=>supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl;
  const media=(assets??[]).map(a=>({...a,url:publicUrl(a.storage_path)}));
