@@ -6,8 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 
 export function VisitorTracker() {
   const pathname = usePathname();
+  const shouldTrack = !pathname.startsWith("/admin") && !pathname.startsWith("/login");
   useEffect(() => {
-    if (pathname.startsWith("/admin") || pathname.startsWith("/login")) return;
+    if (!shouldTrack) return;
     const key = "gh_visitor_session";
     let visitorId = window.localStorage.getItem(key);
     if (!visitorId) {
@@ -26,6 +27,6 @@ export function VisitorTracker() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [pathname]);
+  }, [shouldTrack]);
   return null;
 }
