@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient, getCachedHomeSettings } from "@/lib/supabase/server";
 import { LeadWhatsAppForm } from "@/components/lead-whatsapp-form";
-
-export const revalidate = 0;
 
 const services = [
   { number: "01", title: "التشطيبات الداخلية", description: "تصميم وتنفيذ مساحات داخلية تجمع بين الراحة والفخامة وجودة التفاصيل.", detail: "سكني · إداري · تجاري" },
@@ -11,11 +9,11 @@ const services = [
 ];
 
 export default async function HomePage() {
-  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? await createClient() : null;
-  const settingsResult = supabase
-    ? await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle()
-    : { data: null };
-  const settings = settingsResult.data;
+  const hasSupabase = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const [settings, supabase] = await Promise.all([
+    hasSupabase ? getCachedHomeSettings() : Promise.resolve(null),
+    Promise.resolve(hasSupabase ? createPublicReadClient() : null),
+  ]);
   const company = settings ?? { company_name: "Golden Home", about: "نحوّل المساحات إلى أماكن عملية وأنيقة بتنفيذ دقيق واهتمام بكل تفصيلة.", service_areas: "القاهرة والجيزة", phone: "01092121548", whatsapp_url: "https://wa.me/201092121548" };
   const content: Record<string, string | boolean> = { heroTitle: "مساحتك تستحق", heroAccent: "تفاصيل استثنائية.", heroEyebrow: "تشطيبات بمعايير مختلفة", heroNote: "تنفيذ متقن. رؤية عصرية. قيمة تدوم.", introTitle: "نؤمن أن التميز يسكن في", introAccent: "التفاصيل.", introText: "في Golden Home نعتني بكل مرحلة من مراحل المشروع؛ من الفكرة والتخطيط إلى اختيار الخامات والتنفيذ النهائي، لنقدم نتيجة تعكس ذوقك وتناسب أسلوب حياتك.", designsTitle: "ذوقك يبدأ من", designsAccent: "الرؤية.", designsIntro: "ثلاث رؤى عصرية تلهم شكل بيتك القادم، وتوضح كيف تصنع التفاصيل فرقًا.", loungeTitle: "ريسبشن مودرن دافئ", loungeText: "درجات البيج والخشب الطبيعي مع إضاءة مخفية وخطوط هادئة تمنح المكان إحساسًا راقيًا.", bedroomTitle: "غرفة نوم بطابع فندقي", bedroomText: "ألواح خشبية ممتدة، أقمشة ناعمة، وإضاءة محيطية لراحة بصرية وأناقة بسيطة.", kitchenTitle: "مطبخ مفتوح أنيق", kitchenText: "جزيرة رخامية وخزائن بخطوط مستقيمة وتوزيع عملي يجمع الجمال بالاستخدام اليومي.", showHero: true, showIntro: true, showDesigns: true, ...(settings?.page_content && typeof settings.page_content === "object" ? settings.page_content as Record<string, string | boolean> : {}) };
   const publicImage = (path: string | boolean | undefined) => typeof path === "string" && path && supabase ? supabase.storage.from("project-media").getPublicUrl(path).data.publicUrl : null;
