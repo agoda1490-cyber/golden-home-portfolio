@@ -458,7 +458,9 @@
 .floating-whatsapp{
   position:fixed;
   right:max(22px,env(safe-area-inset-right));
-  bottom:max(22px,env(safe-area-inset-bottom));
+  top:50%;
+  bottom:auto;
+  transform:translateY(-50%);
   z-index:10000;
   display:inline-flex;
   align-items:center;
@@ -487,7 +489,7 @@
 .floating-whatsapp:hover,.floating-whatsapp:focus-visible{
   width:156px;
   background:#159b49;
-  transform:translateY(-3px);
+  transform:translateY(calc(-50% - 3px));
   box-shadow:0 10px 28px #10251c55,0 0 0 3px #20bd5a33;
 }
 .floating-whatsapp:hover span,.floating-whatsapp:focus-visible span{max-width:90px;opacity:1}
@@ -497,9 +499,9 @@
   50%{box-shadow:0 7px 24px #10251c45,0 0 0 7px #20bd5a20}
 }
 @media(max-width:600px){
-  .floating-whatsapp{right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:56px;height:56px}
+  .floating-whatsapp{right:max(16px,env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%);width:56px;height:56px}
   .floating-whatsapp svg{width:30px;height:30px}
-  .floating-whatsapp:hover,.floating-whatsapp:focus-visible{width:56px}
+  .floating-whatsapp:hover,.floating-whatsapp:focus-visible{width:56px;transform:translateY(-50%)}
   .floating-whatsapp:hover span,.floating-whatsapp:focus-visible span{max-width:0;opacity:0}
 }
 @media(prefers-reduced-motion:reduce){.floating-whatsapp{animation:none;transition:none}}
