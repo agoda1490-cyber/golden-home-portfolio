@@ -53,3 +53,37 @@ export function ProjectImageGallery({ images }: { images: GalleryImage[] }) {
     )}
   </>;
 }
+
+
+export function ProjectCoverImage({ url, alt, title }: { url: string; alt: string; title: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
+
+  return <>
+    <button className="project-cover-open-button" type="button"
+      onClick={() => setIsOpen(true)} aria-label="فتح الصورة الرئيسية بالحجم الكامل">
+      <img src={url} alt={alt} loading="eager" decoding="async" />
+      <span className="project-cover-open-hint">اضغط لعرض الصورة بالحجم الكامل</span>
+    </button>
+    {isOpen && <div className="project-lightbox" role="dialog" aria-modal="true"
+      aria-label="الصورة الرئيسية للمشروع" onClick={() => setIsOpen(false)}>
+      <button className="project-lightbox-close" type="button" onClick={() => setIsOpen(false)} aria-label="إغلاق">×</button>
+      <figure className="project-lightbox-content" onClick={(event) => event.stopPropagation()}>
+        <img src={url} alt={alt} />
+        <figcaption>{title} · الصورة الرئيسية</figcaption>
+      </figure>
+    </div>}
+  </>;
+}
